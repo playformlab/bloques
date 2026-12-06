@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, ImageDown, Printer, RotateCcw, Sparkles, X } from 'lucide-react';
 import { AiModal, type ModalTab } from './components/AiModal';
-import { ColorPaletteBar } from './components/ColorPaletteBar';
-import { EditorToolbar } from './components/EditorToolbar';
-import { ShapeIcon } from './components/ShapeIcon';
-import { SheetPreview } from './components/SheetPreview';
-import { Sidebar } from './components/Sidebar';
+import { AtelierUi } from './components/uis/AtelierUi';
+import { PlayroomUi } from './components/uis/PlayroomUi';
+import { WorkshopUi } from './components/uis/WorkshopUi';
 import { LIBRARY_SUBJECTS } from './data/library';
-import { DEFAULT_BOX_LIMITS, DEFAULT_PALETTE, PAPER_MM, SHAPE_ORDER } from './data/palettes';
+import {
+  CATEGORIES,
+  DEFAULT_BOX_LIMITS,
+  DEFAULT_PALETTE,
+  PAPER_MM,
+  SHAPE_ORDER,
+} from './data/palettes';
 import { DEFAULT_MODELS, generateDesignWithApi, parseAiDesignResponse } from './engine/ai';
 import { downloadPdf, downloadPng } from './engine/export';
 import { compileRecipe, countShapes, getBoundingBox, normalizeAngle } from './engine/geometry';
 import { computeSheetLayout } from './engine/layout';
+import type { StudioController } from './studioTypes';
 import type {
   ActiveDesign,
   AiSettings,
@@ -28,6 +32,7 @@ import type {
   SubjectOverridesMap,
   Tile,
   TilePalette,
+  UiMode,
 } from './types';
 
 const STORAGE_KEYS = {
@@ -38,7 +43,27 @@ const STORAGE_KEYS = {
   favourites: 'bloques_favourites_v1',
   overrides: 'bloques_subject_overrides_v1',
   hidden: 'bloques_hidden_subjects_v1',
+  uiMode: 'bloques_ui_mode_v1',
 } as const;
+
+const VALID_UI_MODES: readonly UiMode[] = ['atelier', 'playroom', 'workshop'];
+
+function getInitialUiMode(): UiMode {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('ui');
+    if (q && (VALID_UI_MODES as readonly string[]).includes(q)) {
+      return q as UiMode;
+    }
+    const stored = localStorage.getItem(STORAGE_KEYS.uiMode);
+    if (stored && (VALID_UI_MODES as readonly string[]).includes(stored)) {
+      return stored as UiMode;
+    }
+  } catch {
+    // ignore storage/URL errors
+  }
+  return 'atelier';
+}
 
 function loadStorage<T>(key: string, fallback: T): T {
   try {
@@ -136,6 +161,20 @@ function buildLibraryDesign(subject: ResolvedSubject): ActiveDesign {
 }
 
 export default function App() {
+  const [uiMode, setUiMode] = useState<UiMode>(getInitialUiMode);
+
+  const handleChangeUiMode = useCallback((mode: UiMode) => {
+    setUiMode(mode);
+    try {
+      localStorage.setItem(STORAGE_KEYS.uiMode, mode);
+      const url = new URL(window.location.href);
+      url.searchParams.set('ui', mode);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // ignore URL/storage errors
+    }
+  }, []);
+
   const [palette, setPalette] = useState<TilePalette>(() =>
     loadStorage(STORAGE_KEYS.palette, DEFAULT_PALETTE)
   );
@@ -178,17 +217,36 @@ export default function App() {
     [visibleSubjects, favouritesSet]
   );
 
+  // Precompute whether each subject fits within the user's physical box piece limits
+  const subjectShapeCountsMap = useMemo(() => {
+    const map: Record<string, Record<ShapeId, number>> = {};
+    for (const subj of LIBRARY_SUBJECTS) {
+      map[subj.id] = countShapes(compileRecipe(subj.recipe, 5, { skipOverlaps: false }));
+    }
+    return map;
+  }, []);
+
+  const subjectFitsBoxMap = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    for (const subj of LIBRARY_SUBJECTS) {
+      const used = subjectShapeCountsMap[subj.id];
+      map[subj.id] = SHAPE_ORDER.every((shape) => used[shape] <= boxLimits[shape]);
+    }
+    return map;
+  }, [subjectShapeCountsMap, boxLimits]);
+
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<ComplexityFilter>('all');
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [fitsBoxOnly, setFitsBoxOnly] = useState(false);
 
-  const filteredSubjects = useMemo(() => {
+  const baseMatchingSubjects = useMemo(() => {
     const q = query.trim().toLowerCase();
     const needle = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     return visibleSubjects.filter((s) => {
       if (favouritesOnly && !favouritesSet.has(s.id)) return false;
-      if (activeCategory !== 'all' && !s.categories.includes(activeCategory)) return false;
+      if (fitsBoxOnly && !subjectFitsBoxMap[s.id]) return false;
       if (difficultyFilter !== 'all' && s.rating !== difficultyFilter) return false;
       if (!needle) return true;
       const hay = [s.en, s.es, ...s.categories, ...(s.keywords ?? [])]
@@ -198,7 +256,34 @@ export default function App() {
         .replace(/[\u0300-\u036f]/g, '');
       return hay.includes(needle);
     });
-  }, [visibleSubjects, favouritesSet, favouritesOnly, query, activeCategory, difficultyFilter]);
+  }, [
+    visibleSubjects,
+    favouritesSet,
+    favouritesOnly,
+    fitsBoxOnly,
+    subjectFitsBoxMap,
+    query,
+    difficultyFilter,
+  ]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = {} as Record<CategoryId, number>;
+    for (const cat of CATEGORIES) {
+      counts[cat.id] = 0;
+    }
+    counts.all = baseMatchingSubjects.length;
+    for (const s of baseMatchingSubjects) {
+      for (const c of s.categories) {
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [baseMatchingSubjects]);
+
+  const filteredSubjects = useMemo(() => {
+    if (activeCategory === 'all') return baseMatchingSubjects;
+    return baseMatchingSubjects.filter((s) => s.categories.includes(activeCategory));
+  }, [baseMatchingSubjects, activeCategory]);
 
   const [design, setDesign] = useState<ActiveDesign>(() => {
     const initialOverrides = loadOverrides(STORAGE_KEYS.overrides);
@@ -255,15 +340,16 @@ export default function App() {
     [design, sheetSettings]
   );
 
+  const shapeCounts = useMemo(() => countShapes(design.tiles), [design.tiles]);
+
   const boxLimitWarnings = useMemo(() => {
     if (!sheetSettings.checkBoxLimits) return [];
-    const used = countShapes(design.tiles);
-    return SHAPE_ORDER.filter((s) => used[s] > boxLimits[s]).map((shape) => ({
+    return SHAPE_ORDER.filter((s) => shapeCounts[s] > boxLimits[s]).map((shape) => ({
       shape,
-      used: used[shape],
+      used: shapeCounts[shape],
       limit: boxLimits[shape],
     }));
-  }, [design.tiles, boxLimits, sheetSettings.checkBoxLimits]);
+  }, [shapeCounts, boxLimits, sheetSettings.checkBoxLimits]);
 
   const targetAiComplexity: ComplexityLevel =
     difficultyFilter === 'all' ? design.complexity : difficultyFilter;
@@ -393,6 +479,17 @@ export default function App() {
     [design.tiles, pushTilesChange, selectedTileId]
   );
 
+  const handleNudgeSelected = useCallback(
+    (dx: number, dy: number) => {
+      if (!selectedTileId) return;
+      const next = design.tiles.map((t) =>
+        t.id === selectedTileId ? { ...t, x: t.x + dx, y: t.y + dy } : t
+      );
+      pushTilesChange(next);
+    },
+    [design.tiles, pushTilesChange, selectedTileId]
+  );
+
   const handleQuickRotateTile = useCallback(
     (id: string) => {
       const next = design.tiles.map((t) =>
@@ -510,7 +607,7 @@ export default function App() {
       const current = design.categories.length > 0 ? design.categories : [design.category];
       let nextCats: SubjectCategory[];
       if (current.includes(category)) {
-        if (current.length <= 1) return; // keep at least one category assigned
+        if (current.length <= 1) return;
         nextCats = current.filter((c) => c !== category);
       } else {
         nextCats = [...current, category];
@@ -565,7 +662,6 @@ export default function App() {
     const trimmed = design.en.trim();
     const label = trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : 'Illustration';
 
-    // Advance cleanly to the next illustration in the current filtered view (or overall visible list)
     let nextSubject: ResolvedSubject | undefined;
     const fIdx = filteredSubjects.findIndex((s) => s.id === removedId);
     if (fIdx !== -1 && filteredSubjects.length > 1) {
@@ -652,7 +748,7 @@ export default function App() {
     [filteredSubjects, handleSelectSubject, navIndex]
   );
 
-  // Left/Right arrow keys browse through the current filtered library
+  // Left/Right arrow keys browse through the current filtered library when not editing tiles
   useEffect(() => {
     if (editMode || modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -679,7 +775,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editMode, modalOpen, handleStepDesign]);
 
-  // Keyboard shortcuts when Edit Mode is active
+  // Keyboard shortcuts when Edit Mode is active (Undo/Redo, Rotate, Delete, Arrow Nudge)
   useEffect(() => {
     if (!editMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -698,241 +794,169 @@ export default function App() {
         handleDeleteSelected();
       } else if (e.key === 'Escape') {
         setSelectedTileId(null);
+      } else if (selectedTileId && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.05 : 0.25;
+        if (e.key === 'ArrowLeft') handleNudgeSelected(-step, 0);
+        else if (e.key === 'ArrowRight') handleNudgeSelected(step, 0);
+        else if (e.key === 'ArrowUp') handleNudgeSelected(0, step);
+        else if (e.key === 'ArrowDown') handleNudgeSelected(0, -step);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editMode, handleDeleteSelected, handleRedo, handleRotateSelected, handleUndo, selectedTileId]);
+  }, [
+    editMode,
+    handleDeleteSelected,
+    handleNudgeSelected,
+    handleRedo,
+    handleRotateSelected,
+    handleUndo,
+    selectedTileId,
+  ]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = useCallback(() => {
     downloadPdf(design, palette, sheetSettings);
-  };
+  }, [design, palette, sheetSettings]);
 
-  const handleDownloadPng = async () => {
+  const handleDownloadPng = useCallback(async () => {
     setExportingPng(true);
     try {
       await downloadPng(design, palette, sheetSettings);
     } finally {
       setExportingPng(false);
     }
-  };
+  }, [design, palette, sheetSettings]);
 
-  const handlePrint = () => {
+  const handlePrint = useCallback(() => {
     window.print();
+  }, []);
+
+  const studio: StudioController = {
+    uiMode,
+    onChangeUiMode: handleChangeUiMode,
+
+    palette,
+    boxLimits,
+    sheetSettings,
+    aiSettings,
+
+    resolvedSubjects,
+    visibleSubjects,
+    filteredSubjects,
+    hiddenSubjects,
+    favouritesSet,
+    visibleFavouritesCount,
+    categoryCounts,
+    subjectFitsBoxMap,
+
+    query,
+    activeCategory,
+    difficultyFilter,
+    favouritesOnly,
+    fitsBoxOnly,
+
+    design,
+    layout,
+    boxLimitWarnings,
+    shapeCounts,
+    navIndex,
+    activeHasMetaOverride,
+    lastRemoved,
+
+    editMode,
+    editingWords,
+    editingCategories,
+    selectedTileId,
+    canUndo: undoStack.length > 0,
+    canRedo: redoStack.length > 0,
+    isModified,
+
+    hasApiKey: Boolean(aiSettings.apiKey.trim()),
+    isGenerating,
+    aiError,
+    exportingPng,
+
+    onQueryChange: setQuery,
+    onCategoryChange: setActiveCategory,
+    onDifficultyFilterChange: setDifficultyFilter,
+    onToggleFavouritesOnly: () => setFavouritesOnly((v) => !v),
+    onToggleFitsBoxOnly: () => setFitsBoxOnly((v) => !v),
+    onShowAllFavourites: () => {
+      setActiveCategory('all');
+      setDifficultyFilter('all');
+      setFitsBoxOnly(false);
+      setQuery('');
+    },
+
+    onSelectSubject: handleSelectSubject,
+    onStepDesign: handleStepDesign,
+    onToggleFavourite: handleToggleFavourite,
+    onRemoveActiveDesign: handleRemoveActiveDesign,
+    onUndoRemove: handleUndoRemove,
+    onDismissLastRemoved: () => setLastRemoved(null),
+    onRestoreSubject: handleRestoreSubject,
+    onRestoreAllSubjects: handleRestoreAllSubjects,
+
+    onChangeColor: (shape, hex) => setPalette((p) => ({ ...p, [shape]: hex })),
+    onApplyPreset: (colors) => setPalette({ ...colors }),
+    onUpdateSettings: (patch) => setSheetSettings((s) => ({ ...s, ...patch })),
+    onUpdateBoxLimit: (shape, count) => setBoxLimits((b) => ({ ...b, [shape]: count })),
+    onResetBoxLimits: () => setBoxLimits({ ...DEFAULT_BOX_LIMITS }),
+
+    onToggleEditMode: () => {
+      setEditMode((v) => !v);
+      setSelectedTileId(null);
+    },
+    onSetEditMode: (active) => {
+      setEditMode(active);
+      if (!active) setSelectedTileId(null);
+    },
+    onToggleEditingWords: () => {
+      setEditingWords((v) => !v);
+      setEditingCategories(false);
+    },
+    onToggleEditingCategories: () => {
+      setEditingCategories((v) => !v);
+      setEditingWords(false);
+    },
+    onCloseWordEditor: () => setEditingWords(false),
+    onCloseCategoryEditor: () => setEditingCategories(false),
+
+    onSelectTile: setSelectedTileId,
+    onPreviewTileMove: handlePreviewTileMove,
+    onCommitTileMove: handleCommitTileMove,
+    onQuickRotateTile: handleQuickRotateTile,
+    onAddTile: handleAddTile,
+    onRotateSelected: handleRotateSelected,
+    onDuplicateSelected: handleDuplicateSelected,
+    onDeleteSelected: handleDeleteSelected,
+    onUndo: handleUndo,
+    onRedo: handleRedo,
+    onReset: handleReset,
+
+    onUpdateWords: handleUpdateWords,
+    onToggleCategory: handleToggleCategory,
+    onUpdateRating: handleUpdateRating,
+    onResetMeta: handleResetMeta,
+
+    onPromptSubmit: handlePromptSubmit,
+    onOpenAiModal: (tab, promptText = '') => {
+      setModalPrompt(promptText);
+      setModalTab(tab);
+      setModalOpen(true);
+    },
+
+    onDownloadPdf: handleDownloadPdf,
+    onDownloadPng: handleDownloadPng,
+    onPrint: handlePrint,
   };
 
   return (
-    <div className="app-shell">
-      <header className="top-bar no-print">
-        <div className="brand">
-          <div className="brand-mark">
-            <ShapeIcon shape="hex" color={palette.hex} size={26} strokeWidth={1.6} />
-          </div>
-          <div className="brand-copy">
-            <h1 className="brand-title">Bloques</h1>
-            <span className="brand-sub">Pattern Block Studio</span>
-          </div>
-        </div>
-
-        <ColorPaletteBar
-          palette={palette}
-          onChangeColor={(shape, hex) => setPalette((p) => ({ ...p, [shape]: hex }))}
-          onApplyPreset={(colors) => setPalette({ ...colors })}
-          onOpenBoxSettings={() => {
-            setModalTab('box');
-            setModalOpen(true);
-          }}
-        />
-
-        <div className="header-actions">
-          <button
-            id="open-ai-settings-btn"
-            type="button"
-            className="header-btn"
-            onClick={() => {
-              setModalPrompt(query.trim());
-              setModalTab(aiSettings.apiKey.trim() ? 'api' : 'bridge');
-              setModalOpen(true);
-            }}
-            title="AI Prompting, Copy-Paste Bridge & Box Setup"
-          >
-            <Sparkles size={15} />
-            <span>AI &amp; Setup</span>
-            {aiSettings.apiKey.trim() && <span className="status-dot" aria-label="API connected" />}
-          </button>
-
-          <button
-            id="download-png-btn"
-            type="button"
-            className="header-btn"
-            disabled={exportingPng}
-            onClick={handleDownloadPng}
-            title="Save high-resolution PNG image (300 DPI)"
-          >
-            <ImageDown size={15} />
-            <span>{exportingPng ? 'Saving…' : 'PNG'}</span>
-          </button>
-
-          <button
-            id="download-pdf-btn"
-            type="button"
-            className="header-btn is-primary"
-            onClick={handleDownloadPdf}
-            title="Save exact 1:1 scale vector PDF for printing"
-          >
-            <Download size={15} />
-            <span>Save PDF</span>
-          </button>
-
-          <button
-            id="print-sheet-btn"
-            type="button"
-            className="header-btn is-icon-only"
-            onClick={handlePrint}
-            title="Print directly"
-            aria-label="Print sheet"
-          >
-            <Printer size={16} />
-          </button>
-        </div>
-      </header>
-
-      <main className="workspace">
-        <Sidebar
-          subjects={visibleSubjects}
-          filteredSubjects={filteredSubjects}
-          hiddenSubjects={hiddenSubjects}
-          favourites={favouritesSet}
-          visibleFavouritesCount={visibleFavouritesCount}
-          favouritesOnly={favouritesOnly}
-          onToggleFavouritesOnly={() => setFavouritesOnly((v) => !v)}
-          onToggleFavourite={handleToggleFavourite}
-          onShowAllFavourites={() => {
-            setActiveCategory('all');
-            setDifficultyFilter('all');
-            setQuery('');
-          }}
-          onRestoreSubject={handleRestoreSubject}
-          onRestoreAllSubjects={handleRestoreAllSubjects}
-          query={query}
-          onQueryChange={setQuery}
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-          difficultyFilter={difficultyFilter}
-          onDifficultyFilterChange={setDifficultyFilter}
-          activeSubjectId={design.id}
-          activeRating={design.complexity}
-          tileCount={design.tiles.length}
-          palette={palette}
-          settings={sheetSettings}
-          hasApiKey={Boolean(aiSettings.apiKey.trim())}
-          isGenerating={isGenerating}
-          aiError={aiError}
-          onSelectSubject={handleSelectSubject}
-          onUpdateSettings={(patch) => setSheetSettings((s) => ({ ...s, ...patch }))}
-          onPromptSubmit={handlePromptSubmit}
-          onOpenAiBridge={(promptText) => {
-            setModalPrompt(promptText);
-            setModalTab('bridge');
-            setModalOpen(true);
-          }}
-        />
-
-        <section className="stage" aria-label="Printable sheet preview">
-          <EditorToolbar
-            navIndex={navIndex}
-            navTotal={filteredSubjects.length}
-            onPrevDesign={() => handleStepDesign(-1)}
-            onNextDesign={() => handleStepDesign(1)}
-            canSaveMeta={design.source === 'library'}
-            canRemove={design.source === 'library' && visibleSubjects.length > 1}
-            isFavourite={favouritesSet.has(design.id)}
-            onToggleFavourite={() => handleToggleFavourite(design.id)}
-            onRemoveDesign={handleRemoveActiveDesign}
-            editMode={editMode}
-            onToggleEditMode={() => {
-              setEditMode((v) => !v);
-              setSelectedTileId(null);
-            }}
-            editingWords={editingWords}
-            onToggleEditingWords={() => {
-              setEditingWords((v) => !v);
-              setEditingCategories(false);
-            }}
-            editingCategories={editingCategories}
-            onToggleEditingCategories={() => {
-              setEditingCategories((v) => !v);
-              setEditingWords(false);
-            }}
-            selectedTileId={selectedTileId}
-            palette={palette}
-            canUndo={undoStack.length > 0}
-            canRedo={redoStack.length > 0}
-            isModified={isModified}
-            overflowedTrueSize={layout.overflowedTrueSize}
-            scalePercent={layout.scalePercent}
-            boxLimitWarnings={boxLimitWarnings}
-            onAddTile={handleAddTile}
-            onRotateSelected={handleRotateSelected}
-            onDuplicateSelected={handleDuplicateSelected}
-            onDeleteSelected={handleDeleteSelected}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onReset={handleReset}
-            onSwitchToFit={() => setSheetSettings((s) => ({ ...s, scaleMode: 'fit' }))}
-            onSwitchOrientation={() =>
-              setSheetSettings((s) => ({
-                ...s,
-                orientation: s.orientation === 'portrait' ? 'landscape' : 'portrait',
-              }))
-            }
-          />
-
-          {lastRemoved && (
-            <div className="undo-banner no-print" role="status" aria-live="polite">
-              <span>Removed “{lastRemoved.label}” from library</span>
-              <button
-                id="undo-remove-btn"
-                type="button"
-                className="undo-banner-btn"
-                onClick={handleUndoRemove}
-              >
-                <RotateCcw size={12} />
-                <span>Undo</span>
-              </button>
-              <button
-                type="button"
-                className="undo-banner-close"
-                onClick={() => setLastRemoved(null)}
-                aria-label="Dismiss notification"
-              >
-                <X size={13} />
-              </button>
-            </div>
-          )}
-
-          <SheetPreview
-            design={design}
-            palette={palette}
-            settings={sheetSettings}
-            editMode={editMode}
-            editingWords={editingWords}
-            editingCategories={editingCategories && design.source === 'library'}
-            hasMetaOverride={activeHasMetaOverride}
-            selectedTileId={selectedTileId}
-            onSelectTile={setSelectedTileId}
-            onPreviewTileMove={handlePreviewTileMove}
-            onCommitTileMove={handleCommitTileMove}
-            onQuickRotateTile={handleQuickRotateTile}
-            onUpdateWords={handleUpdateWords}
-            onToggleCategory={handleToggleCategory}
-            onUpdateRating={handleUpdateRating}
-            onResetMeta={handleResetMeta}
-            onCloseWordEditor={() => setEditingWords(false)}
-            onCloseCategoryEditor={() => setEditingCategories(false)}
-          />
-        </section>
-      </main>
+    <>
+      {uiMode === 'atelier' && <AtelierUi s={studio} />}
+      {uiMode === 'playroom' && <PlayroomUi s={studio} />}
+      {uiMode === 'workshop' && <WorkshopUi s={studio} />}
 
       {modalOpen && (
         <AiModal
@@ -957,6 +981,6 @@ export default function App() {
           onImportPastedJson={handleImportPastedJson}
         />
       )}
-    </div>
+    </>
   );
 }

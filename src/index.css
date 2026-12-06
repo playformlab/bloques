@@ -2020,6 +2020,15 @@ button {
   .app-shell,
   .workspace,
   .stage,
+  .atelier-workspace,
+  .atelier-stage,
+  .atelier-sheet-scroll,
+  .playroom-main,
+  .playroom-mat-stage,
+  .playroom-sheet-wrap,
+  .workshop-grid,
+  .workshop-canvas,
+  .workshop-sheet-scroll,
   .sheet-stage-inner {
     width: 100% !important;
     height: 100% !important;

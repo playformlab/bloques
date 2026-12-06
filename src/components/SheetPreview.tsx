@@ -41,6 +41,7 @@ interface SheetPreviewProps {
   onResetMeta: () => void;
   onCloseWordEditor: () => void;
   onCloseCategoryEditor: () => void;
+  hideFloatingEditors?: boolean;
 }
 
 export function SheetPreview({
@@ -62,6 +63,7 @@ export function SheetPreview({
   onResetMeta,
   onCloseWordEditor,
   onCloseCategoryEditor,
+  hideFloatingEditors = false,
 }: SheetPreviewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [snapGuideMm, setSnapGuideMm] = useState<[Point, Point] | null>(null);
@@ -192,7 +194,7 @@ export function SheetPreview({
 
   return (
     <div className="sheet-stage-inner">
-      {editingWords && (
+      {!hideFloatingEditors && editingWords && (
         <div className="word-editor-bar no-print" role="region" aria-label="Edit bilingual words">
           <div className="word-editor-field">
             <label htmlFor="edit-en-art">EN article</label>
@@ -253,7 +255,7 @@ export function SheetPreview({
         </div>
       )}
 
-      {editingCategories && (
+      {!hideFloatingEditors && editingCategories && (
         <div
           className="category-editor-bar no-print"
           role="region"

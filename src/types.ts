@@ -24,6 +24,7 @@ export type PaperSize = 'a4' | 'letter';
 export type Orientation = 'portrait' | 'landscape';
 export type WordCase = 'upper' | 'lower';
 export type AiProvider = 'gemini' | 'openai' | 'anthropic';
+export type UiMode = 'atelier' | 'playroom' | 'workshop';
 
 export interface Point {
   x: number;
