@@ -354,9 +354,23 @@
    ========================================================================= */
 
 .ui-playroom {
+  --bg-desk: #f1f3f6;
+  --bg-surface: #f8f9fb;
+  --bg-elevated: #ffffff;
+  --bg-muted: #ebedf2;
+  --bg-hover: #e5e8ef;
+  --border-subtle: #e5e7eb;
+  --border-strong: #d1d5db;
+  --ink-primary: #1f2937;
+  --ink-secondary: #4b5563;
+  --ink-muted: #9ca3af;
+  --accent-info-bg: #eef2ff;
+  --accent-info-ink: #3730a3;
+  --accent-warn-bg: #ffedd5;
+  --accent-warn-ink: #9a3412;
   height: 100vh;
   overflow: hidden;
-  background: #fdf9ef;
+  background: #f3f4f6;
 }
 
 .playroom-header {
@@ -366,22 +380,22 @@
   gap: 14px;
   padding: 10px 20px;
   background: #ffffff;
-  border-bottom: 2px solid #efe7d6;
+  border-bottom: 2px solid #e5e7eb;
   flex-shrink: 0;
   z-index: 30;
 }
 
 .playroom-mark {
-  background: #fff5db;
-  border-color: #f3dba0;
+  background: #eef2ff;
+  border-color: #c7d2fe;
   border-radius: 12px;
 }
 
 .playroom-badge {
   padding: 2px 8px;
   border-radius: 999px;
-  background: #fff0d4;
-  color: #9e5c00;
+  background: #ede9fe;
+  color: #5b21b6;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -395,35 +409,87 @@
   height: 38px;
   padding: 0 13px;
   border-radius: 12px;
-  border: 2px solid #e6decb;
+  border: 2px solid #e5e7eb;
   background: #ffffff;
   color: var(--ink-primary);
   font-size: 13px;
   font-weight: 700;
-  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 
 .playroom-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: #cbbda2;
-  background: #fffdf8;
+  border-color: #cbd5e1;
+  background: #f8fafc;
 }
 
 .playroom-btn.is-primary {
-  background: #d95238;
-  border-color: #d95238;
-  color: #ffffff;
-  box-shadow: 0 3px 0 #ab3923;
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  color: #1e293b;
+  box-shadow: 0 3px 0 #c7d2fe;
 }
 
 .playroom-btn.is-primary:hover:not(:disabled) {
-  background: #c8472e;
-  border-color: #c8472e;
+  background: #d5defe;
+  border-color: #818cf8;
 }
 
 .playroom-btn.is-icon {
   width: 38px;
   padding: 0;
+}
+
+.ui-playroom .ui-switcher {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.ui-playroom .ui-switch-btn.is-active {
+  background: #ffffff;
+  color: #1f2937;
+  box-shadow: 0 1px 2px rgba(31, 41, 55, 0.08), inset 0 0 0 1px #c7d2fe;
+}
+
+.ui-playroom .pill-btn.is-active {
+  background: #ede9fe;
+  border-color: #c4b5fd;
+  color: #4c1d95;
+}
+
+.ui-playroom .pill-btn.is-fav {
+  background: #ffe4e6;
+  border-color: #fda4af;
+  color: #9f1239;
+}
+
+.ui-playroom .seg-control,
+.ui-playroom .nav-stepper {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.ui-playroom .seg-btn.is-active {
+  background: #e0e7ff;
+  color: #1e293b;
+  box-shadow: 0 1px 2px rgba(31, 41, 55, 0.06), inset 0 0 0 1px #a5b4fc;
+}
+
+.ui-playroom .mini-toggle {
+  background: #ffffff;
+  border-color: #e5e7eb;
+  color: var(--ink-secondary);
+}
+
+.ui-playroom .mini-toggle:hover {
+  border-color: #cbd5e1;
+  color: var(--ink-primary);
+}
+
+.ui-playroom .mini-toggle.is-active {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  color: #1e293b;
 }
 
 .playroom-main {
@@ -441,13 +507,14 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fffdf7;
-  border-right: 2px solid #efe7d6;
+  background: #f9fafb;
+  border-right: 2px solid #e5e7eb;
 }
 
 .playroom-search-hero {
   padding: 14px 18px 12px;
-  border-bottom: 1.5px solid #efe7d6;
+  border-bottom: 1.5px solid #e5e7eb;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -469,7 +536,7 @@
 .playroom-search-icon {
   position: absolute;
   left: 13px;
-  color: #968b78;
+  color: #9ca3af;
   pointer-events: none;
 }
 
@@ -478,17 +545,19 @@
   height: 42px;
   padding: 0 34px 0 39px;
   border-radius: 14px;
-  border: 2px solid #e6decb;
-  background: #ffffff;
+  border: 2px solid #e5e7eb;
+  background: #f9fafb;
+  color: var(--ink-primary);
   font-size: 14px;
   font-weight: 500;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
 .playroom-search-input:focus {
-  border-color: #d95238;
-  box-shadow: 0 0 0 3px rgba(217, 82, 56, 0.14);
+  background: #ffffff;
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(165, 180, 252, 0.28);
 }
 
 .playroom-ai-cta {
@@ -497,13 +566,20 @@
   gap: 6px;
   height: 42px;
   padding: 0 15px;
-  border: none;
+  border: 1.5px solid #86efac;
   border-radius: 14px;
-  background: #1e1d1b;
-  color: #ffffff;
+  background: #dcfce7;
+  color: #14532d;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+  transition: background-color 130ms ease, border-color 130ms ease, transform 120ms ease;
+}
+
+.playroom-ai-cta:hover:not(:disabled) {
+  background: #bbf7d0;
+  border-color: #4ade80;
+  transform: translateY(-1px);
 }
 
 .playroom-levels {
@@ -519,7 +595,7 @@
   height: 31px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1.5px solid #e6decb;
+  border: 1.5px solid #e5e7eb;
   background: #ffffff;
   color: var(--ink-secondary);
   font-family: var(--font-kids);
@@ -529,26 +605,26 @@
 }
 
 .playroom-level-pill:hover {
-  border-color: #c2b49a;
+  border-color: #cbd5e1;
   color: var(--ink-primary);
 }
 
 .playroom-level-pill.is-active {
-  background: #235c9c;
-  border-color: #235c9c;
-  color: #ffffff;
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
 }
 
 .playroom-level-pill.is-fav-pill.is-active {
-  background: #e63b2e;
-  border-color: #e63b2e;
-  color: #ffffff;
+  background: #ffe4e6;
+  border-color: #fda4af;
+  color: #9f1239;
 }
 
 .playroom-level-pill.is-editor-pill.is-active {
-  background: #b5301a;
-  border-color: #b5301a;
-  color: #ffffff;
+  background: #ffedd5;
+  border-color: #fdba74;
+  color: #9a3412;
 }
 
 .playroom-themes {
@@ -563,23 +639,24 @@
   gap: 5px;
   padding: 5px 10px;
   border-radius: 11px;
-  border: 1.5px solid #ebe3d3;
-  background: #faf6eb;
-  color: var(--ink-primary);
+  border: 1.5px solid #e5e7eb;
+  background: #f3f4f6;
+  color: var(--ink-secondary);
   font-size: 12px;
   font-weight: 700;
   transition: all 130ms ease;
 }
 
 .playroom-theme-chip:hover {
-  border-color: #cfc3ab;
+  border-color: #cbd5e1;
   background: #ffffff;
+  color: var(--ink-primary);
 }
 
 .playroom-theme-chip.is-active {
-  background: #1e1d1b;
-  border-color: #1e1d1b;
-  color: #ffffff;
+  background: #ede9fe;
+  border-color: #c4b5fd;
+  color: #4c1d95;
 }
 
 .playroom-theme-es {
@@ -614,24 +691,24 @@
   gap: 12px;
   padding: 9px 66px 9px 12px;
   border-radius: 16px;
-  border: 2px solid #ece3d1;
+  border: 2px solid #e5e7eb;
   background: #ffffff;
   text-align: left;
   min-height: 76px;
-  box-shadow: 0 3px 0 #ebe2cf;
-  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  box-shadow: 0 3px 0 #e5e7eb;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
 .playroom-card:hover {
   transform: translateY(-2px);
-  border-color: #d5c8ae;
-  box-shadow: 0 5px 0 #e2d7c0;
+  border-color: #cbd5e1;
+  box-shadow: 0 5px 0 #dde2ea;
 }
 
 .playroom-card.is-active {
-  border-color: #d95238;
-  background: #fffaf5;
-  box-shadow: 0 4px 0 #d95238;
+  border-color: #818cf8;
+  background: #f5f7ff;
+  box-shadow: 0 4px 0 #c7d2fe;
 }
 
 .playroom-card-art {
@@ -668,7 +745,7 @@
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: #c42b1e;
+  color: #be123c;
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease, transform 130ms ease, background-color 130ms ease;
@@ -682,7 +759,7 @@
 
 .playroom-card-remove:hover {
   transform: scale(1.1);
-  background: rgba(217, 82, 56, 0.14);
+  background: #ffe4e6;
 }
 
 .playroom-card-heart {
@@ -694,24 +771,24 @@
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: #b7afa1;
+  color: #cbd5e1;
   transition: transform 130ms ease, color 130ms ease, background-color 130ms ease;
 }
 
 .playroom-card-heart:hover {
   transform: scale(1.1);
-  color: #e63b2e;
-  background: rgba(230, 59, 46, 0.08);
+  color: #f43f5e;
+  background: #ffe4e6;
 }
 
 .playroom-card-heart.is-fav {
-  color: #e63b2e;
+  color: #fb7185;
 }
 
 .playroom-removed-bar {
   margin-top: 14px;
   padding-top: 10px;
-  border-top: 1.5px dashed #e6decb;
+  border-top: 1.5px dashed #d1d5db;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -725,7 +802,7 @@
   min-height: 0;
   padding: 14px 22px 16px;
   gap: 10px;
-  background: #f5efe1;
+  background: #eef1f5;
 }
 
 .playroom-mat-bar {
@@ -745,7 +822,7 @@
   padding: 10px 12px;
   border-radius: 14px;
   background: #ffffff;
-  border: 1.5px solid #e6decb;
+  border: 1.5px solid #e5e7eb;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -765,7 +842,7 @@
   align-items: center;
   gap: 6px;
   padding-top: 8px;
-  border-top: 1px solid #f0e9da;
+  border-top: 1px solid #e5e7eb;
 }
 
 .playroom-warnings {
@@ -810,20 +887,20 @@
   gap: 9px;
   padding: 7px 11px;
   border-radius: 12px;
-  border: 1.5px solid #e4dcc8;
+  border: 1.5px solid #e5e7eb;
   background: #ffffff;
   text-align: left;
   transition: all 130ms ease;
 }
 
 .playroom-style-btn:hover {
-  border-color: #c5b79c;
+  border-color: #cbd5e1;
 }
 
 .playroom-style-btn.is-active {
-  border-color: #1e1d1b;
-  background: #fffdf8;
-  box-shadow: 0 2px 0 #1e1d1b;
+  border-color: #818cf8;
+  background: #f5f7ff;
+  box-shadow: 0 2px 0 #c7d2fe;
 }
 
 .style-swatch {
@@ -831,7 +908,7 @@
   height: 24px;
   border-radius: 7px;
   flex-shrink: 0;
-  border: 1.5px solid #1e1d1b;
+  border: 1.5px solid #374151;
 }
 
 .style-swatch.is-color {
@@ -843,7 +920,7 @@
 }
 
 .style-swatch.is-silhouette {
-  background: #1e1d1b;
+  background: #374151;
 }
 
 .style-btn-text {
