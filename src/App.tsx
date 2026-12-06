@@ -38,7 +38,7 @@ import type {
 const STORAGE_KEYS = {
   palette: 'bloques_palette_v1',
   limits: 'bloques_box_limits_v1',
-  sheet: 'bloques_sheet_settings_v2',
+  sheet: 'bloques_sheet_settings_v3',
   ai: 'bloques_ai_settings_v1',
   favourites: 'bloques_favourites_v1',
   overrides: 'bloques_subject_overrides_v1',
@@ -301,6 +301,7 @@ export default function App() {
 
   // Editor state (OFF by default so interface stays minimal & calm)
   const [editMode, setEditMode] = useState(false);
+  const [editorMode, setEditorMode] = useState(false);
   const [editingWords, setEditingWords] = useState(false);
   const [editingCategories, setEditingCategories] = useState(false);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
@@ -653,36 +654,45 @@ export default function App() {
   const activeHasMetaOverride =
     design.source === 'library' && Boolean(subjectOverrides[design.id]);
 
+  const handleRemoveSubject = useCallback(
+    (subjectId: string) => {
+      if (visibleSubjects.length <= 1) return;
+      const target = resolvedSubjects.find((s) => s.id === subjectId);
+      const trimmed = target?.en.trim() ?? '';
+      const label = trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : 'Card';
+
+      setHiddenIds((prev) => (prev.includes(subjectId) ? prev : [...prev, subjectId]));
+      setLastRemoved({ id: subjectId, label });
+
+      if (design.source === 'library' && design.id === subjectId) {
+        let nextSubject: ResolvedSubject | undefined;
+        const fIdx = filteredSubjects.findIndex((s) => s.id === subjectId);
+        if (fIdx !== -1 && filteredSubjects.length > 1) {
+          nextSubject = filteredSubjects[fIdx + 1] ?? filteredSubjects[fIdx - 1];
+        }
+        if (!nextSubject) {
+          const vIdx = visibleSubjects.findIndex((s) => s.id === subjectId);
+          nextSubject = visibleSubjects[vIdx + 1] ?? visibleSubjects[vIdx - 1];
+        }
+        setEditingWords(false);
+        setEditingCategories(false);
+        setEditMode(false);
+        setSelectedTileId(null);
+        setUndoStack([]);
+        setRedoStack([]);
+        setIsModified(false);
+        if (nextSubject) {
+          setDesign(buildLibraryDesign(nextSubject));
+        }
+      }
+    },
+    [design.id, design.source, filteredSubjects, resolvedSubjects, visibleSubjects]
+  );
+
   const handleRemoveActiveDesign = useCallback(() => {
-    if (design.source !== 'library' || visibleSubjects.length <= 1) return;
-    const removedId = design.id;
-    const trimmed = design.en.trim();
-    const label = trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : 'Illustration';
-
-    let nextSubject: ResolvedSubject | undefined;
-    const fIdx = filteredSubjects.findIndex((s) => s.id === removedId);
-    if (fIdx !== -1 && filteredSubjects.length > 1) {
-      nextSubject = filteredSubjects[fIdx + 1] ?? filteredSubjects[fIdx - 1];
-    }
-    if (!nextSubject) {
-      const vIdx = visibleSubjects.findIndex((s) => s.id === removedId);
-      nextSubject = visibleSubjects[vIdx + 1] ?? visibleSubjects[vIdx - 1];
-    }
-
-    setHiddenIds((prev) => (prev.includes(removedId) ? prev : [...prev, removedId]));
-    setLastRemoved({ id: removedId, label });
-    setEditingWords(false);
-    setEditingCategories(false);
-    setEditMode(false);
-    setSelectedTileId(null);
-    setUndoStack([]);
-    setRedoStack([]);
-    setIsModified(false);
-
-    if (nextSubject) {
-      setDesign(buildLibraryDesign(nextSubject));
-    }
-  }, [design.en, design.id, design.source, filteredSubjects, visibleSubjects]);
+    if (design.source !== 'library') return;
+    handleRemoveSubject(design.id);
+  }, [design.id, design.source, handleRemoveSubject]);
 
   const handleRestoreSubject = useCallback(
     (subjectId: string) => {
@@ -856,6 +866,7 @@ export default function App() {
     lastRemoved,
 
     editMode,
+    editorMode,
     editingWords,
     editingCategories,
     selectedTileId,
@@ -883,6 +894,8 @@ export default function App() {
     onSelectSubject: handleSelectSubject,
     onStepDesign: handleStepDesign,
     onToggleFavourite: handleToggleFavourite,
+    onToggleEditorMode: () => setEditorMode((v) => !v),
+    onRemoveSubject: handleRemoveSubject,
     onRemoveActiveDesign: handleRemoveActiveDesign,
     onUndoRemove: handleUndoRemove,
     onDismissLastRemoved: () => setLastRemoved(null),

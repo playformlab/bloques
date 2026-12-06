@@ -179,37 +179,77 @@
   padding: 12px 15px 16px;
 }
 
+.mini-chip-btn.is-editor-chip.is-active {
+  background: #fdf0ee;
+  border-color: #d95238;
+  color: #b5301a;
+}
+
 .atelier-library-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 6px;
 }
 
 .subject-tile.is-horizontal {
   flex-direction: row;
   justify-content: flex-start;
   align-items: center;
-  gap: 9px;
-  padding: 7px 28px 7px 8px;
+  gap: 10px;
+  padding: 7px 62px 7px 10px;
   text-align: left;
-  min-height: 60px;
+  min-height: 58px;
 }
 
 .subject-tile.is-horizontal .subject-en {
   margin-top: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.2;
 }
 
-.subject-tile.is-horizontal ~ .subject-fav-btn {
+.subject-tile-actions {
+  position: absolute;
   top: 50%;
-  left: auto;
-  right: 5px;
+  right: 6px;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.subject-tile.is-horizontal ~ .subject-fav-btn:hover {
-  transform: translateY(-50%) scale(1.08);
+.subject-tile-actions .subject-fav-btn {
+  position: static;
+  transform: none;
+}
+
+.subject-tile-actions .subject-fav-btn:hover {
+  transform: scale(1.08);
+}
+
+.subject-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #c42b1e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.subject-tile-wrap:hover .subject-remove-btn,
+.subject-remove-btn.is-editor-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.subject-remove-btn:hover {
+  background: rgba(217, 82, 56, 0.14);
+  transform: scale(1.08);
 }
 
 .atelier-removed-bar {
@@ -505,6 +545,12 @@
   color: #ffffff;
 }
 
+.playroom-level-pill.is-editor-pill.is-active {
+  background: #b5301a;
+  border-color: #b5301a;
+  color: #ffffff;
+}
+
 .playroom-themes {
   display: flex;
   flex-wrap: wrap;
@@ -551,7 +597,7 @@
 
 .playroom-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 10px;
 }
 
@@ -565,13 +611,13 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 11px;
-  padding: 9px 38px 9px 11px;
+  gap: 12px;
+  padding: 9px 66px 9px 12px;
   border-radius: 16px;
   border: 2px solid #ece3d1;
   background: #ffffff;
   text-align: left;
-  min-height: 80px;
+  min-height: 76px;
   box-shadow: 0 3px 0 #ebe2cf;
   transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -603,11 +649,43 @@
   line-height: 1.2;
 }
 
-.playroom-card-heart {
+.playroom-card-actions {
   position: absolute;
   top: 50%;
-  right: 9px;
+  right: 8px;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.playroom-card-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #c42b1e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 130ms ease, background-color 130ms ease;
+}
+
+.playroom-card-wrap:hover .playroom-card-remove,
+.playroom-card-remove.is-editor-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.playroom-card-remove:hover {
+  transform: scale(1.1);
+  background: rgba(217, 82, 56, 0.14);
+}
+
+.playroom-card-heart {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -621,7 +699,7 @@
 }
 
 .playroom-card-heart:hover {
-  transform: translateY(-50%) scale(1.1);
+  transform: scale(1.1);
   color: #e63b2e;
   background: rgba(230, 59, 46, 0.08);
 }
@@ -990,17 +1068,52 @@
   gap: 5px;
 }
 
+.workshop-item-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .workshop-item {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px 32px 5px 8px;
   border-radius: 8px;
   border: 1px solid #e4e9ef;
   background: #ffffff;
   text-align: left;
   transition: border-color 110ms ease, background-color 110ms ease;
+}
+
+.workshop-item-remove {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #c42b1e;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease, background-color 110ms ease;
+}
+
+.workshop-item-wrap:hover .workshop-item-remove,
+.workshop-item-remove.is-editor-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.workshop-item-remove:hover {
+  background: rgba(217, 82, 56, 0.12);
 }
 
 .workshop-item:hover {

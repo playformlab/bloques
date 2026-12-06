@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -55,6 +56,19 @@ export function PlayroomUi({ s }: { s: StudioController }) {
   const [matExpanded, setMatExpanded] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
+  const [copiedRemoved, setCopiedRemoved] = useState(false);
+
+  const handleCopyRemoved = async () => {
+    const text = s.hiddenSubjects.map((h) => `${h.en} (${h.id})`).join(', ');
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRemoved(true);
+      window.setTimeout(() => setCopiedRemoved(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const trimmedQuery = s.query.trim();
   const navDisabled =
@@ -230,6 +244,19 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                   <Heart size={12} fill={s.favouritesOnly ? 'currentColor' : 'none'} />
                   <span>Saved ({s.visibleFavouritesCount})</span>
                 </button>
+                <button
+                  id="toggle-editor-mode-btn"
+                  type="button"
+                  className={`playroom-level-pill is-editor-pill ${
+                    s.editorMode ? 'is-active' : ''
+                  }`}
+                  onClick={s.onToggleEditorMode}
+                  aria-pressed={s.editorMode}
+                  title="Editor mode: show quick Remove buttons on every card"
+                >
+                  <Trash2 size={12} />
+                  <span>{s.editorMode ? 'Editor ON' : 'Editor'}</span>
+                </button>
               </div>
 
               {/* Theme Shelf (English only) */}
@@ -255,11 +282,14 @@ export function PlayroomUi({ s }: { s: StudioController }) {
 
             {/* Clean Horizontal Illustration Cards */}
             <div className="playroom-cards-scroll">
-              <div className="playroom-cards-grid">
+              <div
+                className={`playroom-cards-grid ${s.editorMode ? 'is-editor-mode' : ''}`}
+              >
                 {s.filteredSubjects.map((subject) => {
                   const active = s.design.id === subject.id;
                   const cardFav = s.favouritesSet.has(subject.id);
                   const labelEn = formatTitle(subject.en);
+                  const canDeleteThis = s.visibleSubjects.length > 1;
                   return (
                     <div key={subject.id} className="playroom-card-wrap">
                       <button
@@ -270,24 +300,40 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                         title={`${labelEn} / ${subject.es}`}
                       >
                         <div className="playroom-card-art">
-                          <MiniThumb subject={subject} palette={s.palette} size={62} />
+                          <MiniThumb subject={subject} palette={s.palette} size={60} />
                         </div>
                         <span className="playroom-word-en">{labelEn}</span>
                       </button>
-                      <button
-                        id={`fav-card-${subject.id}`}
-                        type="button"
-                        className={`playroom-card-heart ${cardFav ? 'is-fav' : ''}`}
-                        onClick={() => s.onToggleFavourite(subject.id)}
-                        aria-label={
-                          cardFav
-                            ? `Remove ${labelEn} from favourites`
-                            : `Add ${labelEn} to favourites`
-                        }
-                        aria-pressed={cardFav}
-                      >
-                        <Heart size={14} fill={cardFav ? 'currentColor' : 'none'} />
-                      </button>
+                      <div className="playroom-card-actions">
+                        {canDeleteThis && (
+                          <button
+                            id={`remove-card-${subject.id}`}
+                            type="button"
+                            className={`playroom-card-remove ${
+                              s.editorMode ? 'is-editor-visible' : ''
+                            }`}
+                            onClick={() => s.onRemoveSubject(subject.id)}
+                            aria-label={`Remove ${labelEn}`}
+                            title={`Remove ${labelEn}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                        <button
+                          id={`fav-card-${subject.id}`}
+                          type="button"
+                          className={`playroom-card-heart ${cardFav ? 'is-fav' : ''}`}
+                          onClick={() => s.onToggleFavourite(subject.id)}
+                          aria-label={
+                            cardFav
+                              ? `Remove ${labelEn} from favourites`
+                              : `Add ${labelEn} to favourites`
+                          }
+                          aria-pressed={cardFav}
+                        >
+                          <Heart size={14} fill={cardFav ? 'currentColor' : 'none'} />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -321,8 +367,26 @@ export function PlayroomUi({ s }: { s: StudioController }) {
               {s.hiddenSubjects.length > 0 && (
                 <div className="playroom-removed-bar">
                   <div className="removed-footer-row">
-                    <span className="removed-count">{s.hiddenSubjects.length} hidden cards</span>
+                    <span className="removed-count">
+                      {s.hiddenSubjects.length} removed
+                    </span>
                     <div className="removed-actions">
+                      <button
+                        id="copy-removed-list-btn"
+                        type="button"
+                        className="removed-link"
+                        onClick={() => void handleCopyRemoved()}
+                        title="Copy removed card names so you can paste them to delete permanently"
+                      >
+                        {copiedRemoved ? (
+                          <>
+                            <Check size={11} /> Copied!
+                          </>
+                        ) : (
+                          'Copy list'
+                        )}
+                      </button>
+                      <span className="removed-dot">·</span>
                       <button
                         type="button"
                         className="removed-link"
@@ -351,6 +415,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                           type="button"
                           className="removed-chip"
                           onClick={() => s.onRestoreSubject(subj.id)}
+                          title="Click to restore"
                         >
                           <RotateCcw size={11} />
                           <span>{formatTitle(subj.en)}</span>
@@ -407,6 +472,20 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                 >
                   <Heart size={13} fill={isFav ? 'currentColor' : 'none'} />
                   <span>{isFav ? 'Saved' : 'Save'}</span>
+                </button>
+              )}
+
+              {canSaveMeta && (
+                <button
+                  id="mat-remove-btn"
+                  type="button"
+                  className="pill-btn is-remove"
+                  disabled={!canRemove}
+                  onClick={s.onRemoveActiveDesign}
+                  title="Remove this card from the library"
+                >
+                  <Trash2 size={13} />
+                  <span>Remove</span>
                 </button>
               )}
             </div>
@@ -476,7 +555,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                     onClick={s.onRemoveActiveDesign}
                   >
                     <Trash2 size={13} />
-                    <span>Hide card</span>
+                    <span>Remove card</span>
                   </button>
                 )}
               </div>

@@ -52,6 +52,19 @@ function formatCardLabel(text: string): string {
 
 export function AtelierUi({ s }: { s: StudioController }) {
   const [showRemoved, setShowRemoved] = useState(false);
+  const [copiedRemoved, setCopiedRemoved] = useState(false);
+
+  const handleCopyRemoved = async () => {
+    const text = s.hiddenSubjects.map((h) => `${h.en} (${h.id})`).join(', ');
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRemoved(true);
+      window.setTimeout(() => setCopiedRemoved(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const trimmedQuery = s.query.trim();
   const navDisabled =
@@ -161,7 +174,7 @@ export function AtelierUi({ s }: { s: StudioController }) {
                   id="subject-prompt-input"
                   type="text"
                   className="prompt-input"
-                  placeholder="Search 89 patterns or invent with AI…"
+                  placeholder={`Search ${s.visibleSubjects.length} patterns or invent with AI…`}
                   value={s.query}
                   onChange={(e) => s.onQueryChange(e.target.value)}
                   autoComplete="off"
@@ -246,6 +259,17 @@ export function AtelierUi({ s }: { s: StudioController }) {
                       <span className="fav-count">{s.visibleFavouritesCount}</span>
                     )}
                   </button>
+                  <button
+                    id="toggle-editor-mode-btn"
+                    type="button"
+                    className={`mini-chip-btn is-editor-chip ${s.editorMode ? 'is-active' : ''}`}
+                    onClick={s.onToggleEditorMode}
+                    aria-pressed={s.editorMode}
+                    title="Editor mode: show Remove button on every card"
+                  >
+                    <Trash2 size={11} />
+                    <span>{s.editorMode ? 'Editor ON' : 'Editor'}</span>
+                  </button>
                 </div>
               </div>
 
@@ -305,7 +329,7 @@ export function AtelierUi({ s }: { s: StudioController }) {
 
           {/* Full-Height Horizontal Pattern Grid */}
           <div className="atelier-grid-scroll">
-            <div className="atelier-library-grid">
+            <div className={`atelier-library-grid ${s.editorMode ? 'is-editor-mode' : ''}`}>
               {s.filteredSubjects.map((subject) => {
                 const isSelected = s.design.id === subject.id;
                 const isCardFav = s.favouritesSet.has(subject.id);
@@ -327,24 +351,40 @@ export function AtelierUi({ s }: { s: StudioController }) {
                       <MiniThumb subject={subject} palette={s.palette} size={46} />
                       <span className="subject-en">{labelEn}</span>
                     </button>
-                    <button
-                      id={`fav-card-${subject.id}`}
-                      type="button"
-                      className={`subject-fav-btn ${isCardFav ? 'is-fav' : ''}`}
-                      onClick={() => s.onToggleFavourite(subject.id)}
-                      aria-label={
-                        isCardFav
-                          ? `Remove ${labelEn} from favourites`
-                          : `Add ${labelEn} to favourites`
-                      }
-                      aria-pressed={isCardFav}
-                    >
-                      <Heart
-                        size={11}
-                        fill={isCardFav ? 'currentColor' : 'none'}
-                        strokeWidth={2.2}
-                      />
-                    </button>
+                    <div className="subject-tile-actions">
+                      {s.visibleSubjects.length > 1 && (
+                        <button
+                          id={`remove-card-${subject.id}`}
+                          type="button"
+                          className={`subject-remove-btn ${
+                            s.editorMode ? 'is-editor-visible' : ''
+                          }`}
+                          onClick={() => s.onRemoveSubject(subject.id)}
+                          aria-label={`Remove ${labelEn}`}
+                          title={`Remove ${labelEn}`}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
+                      <button
+                        id={`fav-card-${subject.id}`}
+                        type="button"
+                        className={`subject-fav-btn ${isCardFav ? 'is-fav' : ''}`}
+                        onClick={() => s.onToggleFavourite(subject.id)}
+                        aria-label={
+                          isCardFav
+                            ? `Remove ${labelEn} from favourites`
+                            : `Add ${labelEn} to favourites`
+                        }
+                        aria-pressed={isCardFav}
+                      >
+                        <Heart
+                          size={11}
+                          fill={isCardFav ? 'currentColor' : 'none'}
+                          strokeWidth={2.2}
+                        />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -380,6 +420,24 @@ export function AtelierUi({ s }: { s: StudioController }) {
               <div className="removed-footer-row">
                 <span className="removed-count">{s.hiddenSubjects.length} removed</span>
                 <div className="removed-actions">
+                  <button
+                    id="copy-removed-list-btn"
+                    type="button"
+                    className="removed-link"
+                    onClick={() => void handleCopyRemoved()}
+                    title="Copy removed card names to paste for permanent deletion"
+                  >
+                    {copiedRemoved ? (
+                      <>
+                        <Check size={11} /> Copied!
+                      </>
+                    ) : (
+                      'Copy list'
+                    )}
+                  </button>
+                  <span className="removed-dot" aria-hidden="true">
+                    ·
+                  </span>
                   <button
                     id="toggle-removed-drawer-btn"
                     type="button"

@@ -48,6 +48,7 @@ export interface StudioController {
   lastRemoved: { id: string; label: string } | null;
 
   editMode: boolean;
+  editorMode: boolean;
   editingWords: boolean;
   editingCategories: boolean;
   selectedTileId: string | null;
@@ -70,6 +71,8 @@ export interface StudioController {
   onSelectSubject: (subject: ResolvedSubject) => void;
   onStepDesign: (delta: -1 | 1) => void;
   onToggleFavourite: (subjectId: string) => void;
+  onToggleEditorMode: () => void;
+  onRemoveSubject: (subjectId: string) => void;
   onRemoveActiveDesign: () => void;
   onUndoRemove: () => void;
   onDismissLastRemoved: () => void;

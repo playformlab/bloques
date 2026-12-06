@@ -44,6 +44,19 @@ function formatTitle(text: string): string {
 
 export function WorkshopUi({ s }: { s: StudioController }) {
   const [showRemoved, setShowRemoved] = useState(false);
+  const [copiedRemoved, setCopiedRemoved] = useState(false);
+
+  const handleCopyRemoved = async () => {
+    const text = s.hiddenSubjects.map((h) => `${h.en} (${h.id})`).join(', ');
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRemoved(true);
+      window.setTimeout(() => setCopiedRemoved(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const trimmedQuery = s.query.trim();
   const navDisabled =
@@ -245,6 +258,17 @@ export function WorkshopUi({ s }: { s: StudioController }) {
                 <PackageCheck size={11} />
                 <span>Fits box</span>
               </button>
+              <button
+                id="toggle-editor-mode-btn"
+                type="button"
+                className={`mini-chip-btn is-editor-chip ${s.editorMode ? 'is-active' : ''}`}
+                onClick={s.onToggleEditorMode}
+                aria-pressed={s.editorMode}
+                title="Editor mode: show Remove button on every card"
+              >
+                <Trash2 size={11} />
+                <span>{s.editorMode ? 'Editor ON' : 'Editor'}</span>
+              </button>
             </div>
 
             <div className="difficulty-filter-group is-compact">
@@ -286,27 +310,42 @@ export function WorkshopUi({ s }: { s: StudioController }) {
             })}
           </div>
 
-          {/* Compact 2-Column Catalog */}
+          {/* Horizontal Row Catalog */}
           <div className="workshop-catalog-scroll">
-            <div className="workshop-catalog-grid">
+            <div className={`workshop-catalog-grid ${s.editorMode ? 'is-editor-mode' : ''}`}>
               {s.filteredSubjects.map((subject) => {
                 const active = s.design.id === subject.id;
                 const fits = s.subjectFitsBoxMap[subject.id] ?? true;
                 const labelEn = formatTitle(subject.en);
                 return (
-                  <button
-                    key={subject.id}
-                    id={`subject-card-${subject.id}`}
-                    type="button"
-                    className={`workshop-item ${active ? 'is-active' : ''} ${
-                      !fits ? 'is-over-box' : ''
-                    }`}
-                    onClick={() => s.onSelectSubject(subject)}
-                    title={`${labelEn} / ${subject.es}`}
-                  >
-                    <MiniThumb subject={subject} palette={s.palette} size={46} />
-                    <span className="workshop-item-en">{labelEn}</span>
-                  </button>
+                  <div key={subject.id} className="workshop-item-wrap">
+                    <button
+                      id={`subject-card-${subject.id}`}
+                      type="button"
+                      className={`workshop-item ${active ? 'is-active' : ''} ${
+                        !fits ? 'is-over-box' : ''
+                      }`}
+                      onClick={() => s.onSelectSubject(subject)}
+                      title={`${labelEn} / ${subject.es}`}
+                    >
+                      <MiniThumb subject={subject} palette={s.palette} size={46} />
+                      <span className="workshop-item-en">{labelEn}</span>
+                    </button>
+                    {s.visibleSubjects.length > 1 && (
+                      <button
+                        id={`remove-card-${subject.id}`}
+                        type="button"
+                        className={`workshop-item-remove ${
+                          s.editorMode ? 'is-editor-visible' : ''
+                        }`}
+                        onClick={() => s.onRemoveSubject(subject.id)}
+                        aria-label={`Remove ${labelEn}`}
+                        title={`Remove ${labelEn}`}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
 
@@ -330,8 +369,24 @@ export function WorkshopUi({ s }: { s: StudioController }) {
           {s.hiddenSubjects.length > 0 && (
             <div className="atelier-removed-bar">
               <div className="removed-footer-row">
-                <span className="removed-count">{s.hiddenSubjects.length} hidden</span>
+                <span className="removed-count">{s.hiddenSubjects.length} removed</span>
                 <div className="removed-actions">
+                  <button
+                    id="copy-removed-list-btn"
+                    type="button"
+                    className="removed-link"
+                    onClick={() => void handleCopyRemoved()}
+                    title="Copy removed card names to paste for permanent deletion"
+                  >
+                    {copiedRemoved ? (
+                      <>
+                        <Check size={10} /> Copied!
+                      </>
+                    ) : (
+                      'Copy list'
+                    )}
+                  </button>
+                  <span className="removed-dot">·</span>
                   <button
                     type="button"
                     className="removed-link"
