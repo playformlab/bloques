@@ -117,13 +117,11 @@ export function AtelierUi({ s }: { s: StudioController }) {
             id="open-ai-settings-btn"
             type="button"
             className="header-btn"
-            onClick={() =>
-              s.onOpenAiModal(s.hasApiKey ? 'api' : 'bridge', trimmedQuery)
-            }
-            title="AI Prompting, Copy-Paste Bridge & Box Setup"
+            onClick={() => s.onOpenAiModal('create', trimmedQuery)}
+            title="Write any word to make an illustration"
           >
             <Sparkles size={15} />
-            <span>AI &amp; Setup</span>
+            <span>AI Maker</span>
             {s.hasApiKey && <span className="status-dot" aria-label="API connected" />}
           </button>
 
@@ -207,23 +205,10 @@ export function AtelierUi({ s }: { s: StudioController }) {
                     ) : (
                       <>
                         <Sparkles size={14} />
-                        <span>
-                          {s.hasApiKey
-                            ? `Create “${trimmedQuery}” with AI`
-                            : `Create “${trimmedQuery}” (AI / Copy-Paste)`}
-                        </span>
+                        <span>Create “{trimmedQuery}”</span>
                       </>
                     )}
                   </button>
-                  {s.hasApiKey && !s.isGenerating && (
-                    <button
-                      type="button"
-                      className="bridge-inline-link"
-                      onClick={() => s.onOpenAiModal('bridge', trimmedQuery)}
-                    >
-                      or use no-API copy-paste
-                    </button>
-                  )}
                 </div>
               )}
 

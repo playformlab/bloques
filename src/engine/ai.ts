@@ -1,3 +1,14 @@
+import {
+  addPt,
+  hexL,
+  radial6,
+  rhombFrom,
+  sq,
+  sym,
+  tileAt,
+  triFrom,
+  unitVec,
+} from '../data/lattice';
 import { H, centerTiles, compileRecipe, normalizeAngle, tilesOverlap } from './geometry';
 import type {
   ActiveDesign,
@@ -5,6 +16,7 @@ import type {
   AiSettings,
   ComplexityLevel,
   RecipeTile,
+  ResolvedSubject,
   ShapeId,
   SubjectCategory,
   Tile,
@@ -344,4 +356,631 @@ export async function generateDesignWithApi(
   }
 
   return parseAiDesignResponse(responseText, subjectPrompt, complexity, 'ai');
+}
+
+interface BuiltInTemplate {
+  category: SubjectCategory;
+  en: string;
+  enArticle: string;
+  es: string;
+  esArticle: string;
+  aliases: string[];
+  recipe: () => RecipeTile[];
+}
+
+const INSTANT_TEMPLATES: BuiltInTemplate[] = [
+  {
+    category: 'animals',
+    en: 'dinosaur',
+    enArticle: 'a',
+    es: 'dinosaurio',
+    esArticle: 'un',
+    aliases: ['dino', 'dinosaur', 'dinosaurio', 't-rex', 'trex', 'brontosaurus', 'triceratops', 'stegosaurus', 'raptor', 'reptile'],
+    recipe: () => [
+      hexL('body', 0, 0),
+      tileAt('back', 'trap', -1.5, H / 2, 180),
+      rhombFrom('tail1', { x: -2.5, y: H }, 180, 210),
+      rhombFrom('tail2', addPt({ x: -2.5, y: H }, addPt(unitVec(180), unitVec(210))), 180, 210),
+      sq('legB', -0.5, -H - 0.5),
+      sq('legF', 0.5, -H - 0.5),
+      triFrom('sp1', { x: -0.5, y: H }, 0),
+      triFrom('sp2', { x: -1.5, y: H }, 0),
+      sq('nk1', 1.5, 0.5),
+      sq('nk2', 1.5, 1.5),
+      tileAt('head', 'hex', 2.0, 2 + H, 0),
+      triFrom('jaw', { x: 2.5, y: 2 }, 0),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'unicorn',
+    enArticle: 'a',
+    es: 'unicornio',
+    esArticle: 'un',
+    aliases: ['unicorn', 'unicornio', 'pegasus', 'alicorn', 'pony', 'poni'],
+    recipe: () => [
+      hexL('body', 0, 0),
+      rhombFrom('chest', { x: 0.5, y: -H }, 0, 60),
+      rhombFrom('tail', { x: -1.5, y: H }, 180, 240),
+      rhombFrom('legB', { x: -0.5, y: -H }, 240, 300),
+      rhombFrom('legF', { x: 0.5, y: -H }, 300, 360),
+      sq('neck', 1.5, H + 0.5),
+      tileAt('head', 'hex', 2.0, 1 + 2 * H, 0),
+      rhombFrom('horn', { x: 2.0, y: 1 + 3 * H }, 60, 90),
+      triFrom('ear', { x: 1.0, y: 1 + 3 * H }, 0),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'dragon',
+    enArticle: 'a',
+    es: 'dragón',
+    esArticle: 'un',
+    aliases: ['dragon', 'dragón', 'wyvern', 'monster', 'monstruo'],
+    recipe: () => {
+      const dTailEnd = addPt({ x: -1, y: 0 }, addPt(unitVec(180), unitVec(210)));
+      return [
+        hexL('body', 0, 0),
+        tileAt('wing1', 'trap', -0.5, 1.5 * H, 0),
+        triFrom('wing2', { x: -1, y: 2 * H }, 0),
+        rhombFrom('wing3', { x: -1.5, y: H }, 90, 150),
+        rhombFrom('tail1', { x: -1, y: 0 }, 180, 210),
+        triFrom('tailTip', dTailEnd, 150),
+        sq('legB', -0.5, -H - 0.5),
+        sq('legF', 0.5, -H - 0.5),
+        sq('neck', 1.5, H + 0.5),
+        tileAt('head', 'hex', 2.0, 1 + 2 * H, 0),
+        rhombFrom('fire', { x: 3.0, y: 1 + 2 * H }, 0, 30),
+        triFrom('ear', { x: 1.0, y: 1 + 3 * H }, 0),
+      ];
+    },
+  },
+  {
+    category: 'sea',
+    en: 'mermaid',
+    enArticle: 'a',
+    es: 'sirena',
+    esArticle: 'una',
+    aliases: ['mermaid', 'sirena', 'princess', 'princesa', 'fairy', 'hada'],
+    recipe: () => [
+      tileAt('head', 'hex', 0, 2.5 + 2 * H, 0),
+      rhombFrom('hairL', { x: -0.5, y: 2.5 + 3 * H }, 180, 210),
+      rhombFrom('hairR', { x: 0.5, y: 2.5 + 3 * H }, 330, 360),
+      sq('torso', 0, 2 + H / 2),
+      triFrom('armL', { x: -0.5, y: 2 + H / 2 }, 180),
+      triFrom('armR', { x: 0.5, y: 2 + H / 2 }, 0),
+      tileAt('hips', 'trap', 0, 1.5 - H / 2, 180),
+      rhombFrom('tail', { x: 0, y: 1.5 - H }, 240, 300),
+      triFrom('finL', { x: 0, y: 1.5 - 3 * H }, 180),
+      triFrom('finR', { x: 0, y: 1.5 - 3 * H }, 300),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'penguin',
+    enArticle: 'a',
+    es: 'pingüino',
+    esArticle: 'un',
+    aliases: ['penguin', 'pingüino', 'pinguino', 'puffin'],
+    recipe: () => [
+      hexL('belly', 0, 0),
+      hexL('head', 0, 2),
+      triFrom('beak', { x: 1, y: 2 * H }, 300),
+      rhombFrom('wingL', { x: -1, y: 0 }, 210, 240),
+      rhombFrom('wingR', { x: 1, y: 0 }, 300, 330),
+      triFrom('footL', { x: -1.0, y: -H }, 240),
+      triFrom('footR', { x: 0.0, y: -H }, 240),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'frog',
+    enArticle: 'a',
+    es: 'rana',
+    esArticle: 'una',
+    aliases: ['frog', 'rana', 'toad', 'sapo', 'tadpole'],
+    recipe: () => [
+      hexL('body', 0, 0),
+      sq('eyeL', -0.7, H + 0.5),
+      sq('eyeR', 0.7, H + 0.5),
+      triFrom('legL', { x: -1.5, y: -H }, 0),
+      triFrom('legR', { x: 0.5, y: -H }, 0),
+      rhombFrom('footL', { x: -1.5, y: -H }, 180, 210),
+      rhombFrom('footR', { x: 1.5, y: -H }, 330, 360),
+    ],
+  },
+  {
+    category: 'sea',
+    en: 'octopus',
+    enArticle: 'an',
+    es: 'pulpo',
+    esArticle: 'un',
+    aliases: ['octopus', 'pulpo', 'squid', 'calamar', 'jellyfish', 'medusa'],
+    recipe: () => [
+      hexL('head', 0, 1),
+      tileAt('skirt', 'trap', 0, -H / 2, 180),
+      rhombFrom('t1', { x: -1.0, y: 0 }, 180, 210),
+      rhombFrom('t2', { x: -0.5, y: -H }, 210, 240),
+      rhombFrom('t3', { x: 0, y: -H }, 240, 270),
+      rhombFrom('t4', { x: 0, y: -H }, 270, 300),
+      rhombFrom('t5', { x: 0.5, y: -H }, 300, 330),
+      rhombFrom('t6', { x: 1.0, y: 0 }, 330, 360),
+    ],
+  },
+  {
+    category: 'sea',
+    en: 'shark',
+    enArticle: 'a',
+    es: 'tiburón',
+    esArticle: 'un',
+    aliases: ['shark', 'tiburón', 'tiburon', 'orca'],
+    recipe: () => [
+      tileAt('body1', 'hex', -0.5, 0, 0),
+      tileAt('body2', 'trap', 1.25, H / 2, 180),
+      triFrom('finTop', { x: -1, y: H }, 0),
+      triFrom('finBot', { x: -0.5, y: -H }, 240),
+      triFrom('snout', { x: 2.25, y: H }, 300),
+      rhombFrom('tailT', { x: -1.5, y: 0 }, 120, 150),
+      rhombFrom('tailB', { x: -1.5, y: 0 }, 210, 240),
+    ],
+  },
+  {
+    category: 'sea',
+    en: 'dolphin',
+    enArticle: 'a',
+    es: 'delfín',
+    esArticle: 'un',
+    aliases: ['dolphin', 'delfín', 'delfin', 'porpoise'],
+    recipe: () => [
+      tileAt('body', 'hex', 0, 0, 0),
+      triFrom('dorsal', { x: -0.5, y: H }, 0),
+      rhombFrom('snout', { x: 1.0, y: 0 }, 330, 360),
+      rhombFrom('tail1', { x: -1.0, y: 0 }, 150, 210),
+      triFrom('flukeT', { x: -1.0 - 2 * H, y: 0 }, 120),
+      triFrom('flukeB', { x: -1.0 - 2 * H, y: 0 }, 240),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'flamingo',
+    enArticle: 'a',
+    es: 'flamenco',
+    esArticle: 'un',
+    aliases: ['flamingo', 'flamenco', 'stork', 'cigüeña', 'heron', 'swan', 'cisne', 'peacock'],
+    recipe: () => [
+      hexL('body', 0, 0),
+      rhombFrom('wing', { x: -0.5, y: H }, 0, 60),
+      rhombFrom('tail', { x: -1.0, y: 0 }, 180, 210),
+      rhombFrom('leg1', { x: 0, y: -H }, 270, 300),
+      rhombFrom('leg2', { x: -0.5, y: -H - 1 }, 240, 270),
+      sq('nk1', 1.5, H + 0.5),
+      sq('nk2', 1.5, H + 1.5),
+      tileAt('head', 'hex', 2.0, 2 + 2 * H, 0),
+      triFrom('beak', { x: 3.0, y: 2 + 2 * H }, 300),
+    ],
+  },
+  {
+    category: 'foods',
+    en: 'pizza',
+    enArticle: 'a',
+    es: 'pizza',
+    esArticle: 'una',
+    aliases: ['pizza', 'cheese', 'queso', 'pie', 'slice'],
+    recipe: () => [
+      triFrom('tip', { x: 0, y: 0 }, 60),
+      tileAt('mid', 'trap', 0, 1.5 * H, 180),
+      triFrom('pL', { x: -1, y: 2 * H }, 0),
+      triFrom('pC', { x: -0.5, y: 3 * H }, 300),
+      triFrom('pR', { x: 0, y: 2 * H }, 0),
+      sq('cL', -1, 3 * H + 0.5),
+      sq('cC', 0, 3 * H + 0.5),
+      sq('cR', 1, 3 * H + 0.5),
+    ],
+  },
+  {
+    category: 'foods',
+    en: 'cake',
+    enArticle: 'a',
+    es: 'pastel',
+    esArticle: 'un',
+    aliases: ['cake', 'pastel', 'torta', 'birthday', 'cumpleaños', 'tart', 'tarta'],
+    recipe: () => {
+      const cTopL = addPt({ x: -0.5, y: 1 + H }, addPt(unitVec(75), unitVec(105)));
+      const cTopR = addPt({ x: 0.5, y: 1 + H }, addPt(unitVec(75), unitVec(105)));
+      return [
+        sq('b1', -1.5, 0.5),
+        sq('b2', -0.5, 0.5),
+        sq('b3', 0.5, 0.5),
+        sq('b4', 1.5, 0.5),
+        tileAt('top1', 'trap', -1.0, 1 + H / 2, 0),
+        tileAt('top2', 'trap', 1.0, 1 + H / 2, 0),
+        triFrom('topC', { x: -0.5, y: 1 + H }, 300),
+        rhombFrom('cL', { x: -0.5, y: 1 + H }, 75, 105),
+        rhombFrom('cR', { x: 0.5, y: 1 + H }, 75, 105),
+        triFrom('flL', { x: cTopL.x - 0.5, y: cTopL.y }, 0),
+        triFrom('flR', { x: cTopR.x - 0.5, y: cTopR.y }, 0),
+      ];
+    },
+  },
+  {
+    category: 'home',
+    en: 'castle',
+    enArticle: 'a',
+    es: 'castillo',
+    esArticle: 'un',
+    aliases: ['castle', 'castillo', 'fortress', 'palace', 'palacio', 'tower', 'torre'],
+    recipe: () => [
+      sq('w1', -1, 0.5),
+      sq('w2', 0, 0.5),
+      sq('w3', 1, 0.5),
+      sq('tL1', -2, 0.5),
+      sq('tL2', -2, 1.5),
+      sq('tR1', 2, 0.5),
+      sq('tR2', 2, 1.5),
+      sq('tC', 0, 1.5),
+      triFrom('rL', { x: -2.5, y: 2 }, 0),
+      triFrom('rC', { x: -0.5, y: 2 }, 0),
+      triFrom('rR', { x: 1.5, y: 2 }, 0),
+    ],
+  },
+  {
+    category: 'home',
+    en: 'crown',
+    enArticle: 'a',
+    es: 'corona',
+    esArticle: 'una',
+    aliases: ['crown', 'corona', 'tiara', 'king', 'rey', 'queen', 'reina'],
+    recipe: () => [
+      sq('b1', -1.5, 0.5),
+      sq('b2', -0.5, 0.5),
+      sq('b3', 0.5, 0.5),
+      sq('b4', 1.5, 0.5),
+      triFrom('p1', { x: -2, y: 1 }, 0),
+      triFrom('p2', { x: -1, y: 1 }, 0),
+      triFrom('p3', { x: 0, y: 1 }, 0),
+      triFrom('p4', { x: 1, y: 1 }, 0),
+      rhombFrom('gem', { x: 0, y: 1 }, 60, 120),
+    ],
+  },
+  {
+    category: 'sky',
+    en: 'spaceship',
+    enArticle: 'a',
+    es: 'nave espacial',
+    esArticle: 'una',
+    aliases: ['ufo', 'ovni', 'spaceship', 'nave', 'alien', 'extraterrestre', 'saucer'],
+    recipe: () => [
+      tileAt('dome', 'trap', 0, H / 2, 0),
+      tileAt('saucer', 'trap', 0, -H / 2, 0),
+      triFrom('rimL', { x: -2, y: 0 }, 300),
+      triFrom('rimR', { x: 1, y: 0 }, 300),
+      rhombFrom('beamL', { x: -0.5, y: -H }, 240, 270),
+      rhombFrom('beamR', { x: 0.5, y: -H }, 270, 300),
+    ],
+  },
+  {
+    category: 'foods',
+    en: 'pumpkin',
+    enArticle: 'a',
+    es: 'calabaza',
+    esArticle: 'una',
+    aliases: ['pumpkin', 'calabaza', 'halloween', 'jack-o-lantern', 'squash'],
+    recipe: () => [
+      hexL('core', 0, 0),
+      tileAt('sideL', 'trap', -1.0 - H / 2, 0, 90),
+      tileAt('sideR', 'trap', 1.0 + H / 2, 0, 270),
+      rhombFrom('stem', { x: 0, y: H }, 75, 105),
+      triFrom('leaf', { x: 0.15, y: H }, 60),
+    ],
+  },
+  {
+    category: 'mountain',
+    en: 'snowman',
+    enArticle: 'a',
+    es: 'muñeco de nieve',
+    esArticle: 'un',
+    aliases: ['snowman', 'snow', 'nieve', 'muñeco', 'frosty', 'winter', 'invierno'],
+    recipe: () => [
+      hexL('bot', 0, 0),
+      tileAt('mid', 'hex', 0, 2 * H, 0),
+      tileAt('head', 'trap', 0, 3.5 * H, 0),
+      sq('hat', 0, 4 * H + 0.5),
+      rhombFrom('armL', { x: -1, y: 2 * H }, 150, 180),
+      rhombFrom('armR', { x: 1, y: 2 * H }, 0, 30),
+    ],
+  },
+  {
+    category: 'home',
+    en: 'ghost',
+    enArticle: 'a',
+    es: 'fantasma',
+    esArticle: 'un',
+    aliases: ['ghost', 'fantasma', 'spooky', 'boo', 'spirit'],
+    recipe: () => [
+      hexL('head', 0, 2),
+      sq('b1', -0.5, 2 * H - 1 - 0.5),
+      sq('b2', 0.5, 2 * H - 1 - 0.5),
+      triFrom('h1', { x: -1, y: 2 * H - 2 }, 300),
+      triFrom('h2', { x: 0, y: 2 * H - 2 }, 300),
+      triFrom('armL', { x: -1, y: 2 * H - 1.5 }, 180),
+      triFrom('armR', { x: 1, y: 2 * H - 1.5 }, 0),
+    ],
+  },
+  {
+    category: 'vehicles',
+    en: 'tractor',
+    enArticle: 'a',
+    es: 'tractor',
+    esArticle: 'un',
+    aliases: ['tractor', 'bulldozer', 'excavator', 'digger', 'farm', 'granja'],
+    recipe: () => [
+      tileAt('wheelB', 'hex', -0.5, 0, 0),
+      sq('cab', -0.5, H + 0.5),
+      sq('hood', 1.0, 0.5),
+      tileAt('roof', 'trap', -0.5, H + 1 + H / 2, 0),
+      triFrom('wheelF', { x: 0.5, y: 0 }, 300),
+      rhombFrom('pipe', { x: 0.8, y: 1 }, 75, 105),
+    ],
+  },
+  {
+    category: 'sea',
+    en: 'submarine',
+    enArticle: 'a',
+    es: 'submarino',
+    esArticle: 'un',
+    aliases: ['submarine', 'submarino', 'sub'],
+    recipe: () => [
+      tileAt('mid', 'hex', 0, 0, 30),
+      tileAt('front', 'trap', H + H / 2, 0, 90),
+      tileAt('back', 'trap', -H - H / 2, 0, 270),
+      sq('tower', 0, 1 + 0.5),
+      rhombFrom('scope', { x: 0, y: 2 }, 60, 90),
+      triFrom('propT', { x: -2 * H, y: 0.5 }, 150),
+      triFrom('propB', { x: -2 * H, y: -0.5 }, 210),
+    ],
+  },
+  {
+    category: 'sky',
+    en: 'star',
+    enArticle: 'a',
+    es: 'estrella',
+    esArticle: 'una',
+    aliases: ['star', 'estrella', 'comet', 'cometa', 'wand', 'magic'],
+    recipe: () => [hexL('core', 0, 0), ...radial6(triFrom('pt', { x: -0.5, y: H }, 0))],
+  },
+  {
+    category: 'home',
+    en: 'gem',
+    enArticle: 'a',
+    es: 'diamante',
+    esArticle: 'un',
+    aliases: ['gem', 'diamond', 'diamante', 'gema', 'crystal', 'cristal', 'jewel', 'treasure'],
+    recipe: () => [
+      tileAt('top', 'trap', 0, H / 2, 0),
+      triFrom('bL', { x: -1, y: 0 }, 300),
+      triFrom('bM', { x: -0.5, y: -H }, 0),
+      triFrom('bR', { x: 0, y: 0 }, 300),
+      triFrom('bTip', { x: -0.5, y: -H }, 300),
+    ],
+  },
+  {
+    category: 'sky',
+    en: 'kite',
+    enArticle: 'a',
+    es: 'cometa',
+    esArticle: 'una',
+    aliases: ['kite', 'cometa', 'papalote'],
+    recipe: () => [
+      rhombFrom('top', { x: 0, y: 0 }, 60, 120),
+      triFrom('bot', { x: -0.5, y: 0 }, 300),
+      rhombFrom('tail1', { x: 0, y: -H }, 240, 270),
+      rhombFrom('tail2', addPt({ x: 0, y: -H }, addPt(unitVec(240), unitVec(270))), 270, 300),
+    ],
+  },
+  {
+    category: 'animals',
+    en: 'ladybug',
+    enArticle: 'a',
+    es: 'mariquita',
+    esArticle: 'una',
+    aliases: ['ladybug', 'mariquita', 'beetle', 'escarabajo'],
+    recipe: () => [
+      hexL('body', 0, 0),
+      tileAt('head', 'trap', 0, 1.5 * H, 0),
+      ...sym(rhombFrom('ant', { x: 0.25, y: 2 * H }, 60, 90)),
+      ...sym(rhombFrom('leg1', { x: 1, y: 0 }, 0, 30)),
+      ...sym(rhombFrom('leg2', { x: 0.5, y: -H }, 300, 330)),
+    ],
+  },
+];
+
+const EXTRA_SPANISH_DICT: Record<string, { es: string; enArt: string; esArt: string; cat: SubjectCategory }> = {
+  koala: { es: 'koala', enArt: 'a', esArt: 'un', cat: 'animals' },
+  panda: { es: 'panda', enArt: 'a', esArt: 'un', cat: 'animals' },
+  tiger: { es: 'tigre', enArt: 'a', esArt: 'un', cat: 'animals' },
+  zebra: { es: 'cebra', enArt: 'a', esArt: 'una', cat: 'animals' },
+  kangaroo: { es: 'canguro', enArt: 'a', esArt: 'un', cat: 'animals' },
+  croc: { es: 'cocodrilo', enArt: 'a', esArt: 'un', cat: 'animals' },
+  crocodile: { es: 'cocodrilo', enArt: 'a', esArt: 'un', cat: 'animals' },
+  alligator: { es: 'caimán', enArt: 'an', esArt: 'un', cat: 'animals' },
+  hippo: { es: 'hipopótamo', enArt: 'a', esArt: 'un', cat: 'animals' },
+  hippopotamus: { es: 'hipopótamo', enArt: 'a', esArt: 'un', cat: 'animals' },
+  banana: { es: 'plátano', enArt: 'a', esArt: 'un', cat: 'foods' },
+  strawberry: { es: 'fresa', enArt: 'a', esArt: 'una', cat: 'foods' },
+  donut: { es: 'dona', enArt: 'a', esArt: 'una', cat: 'foods' },
+  taco: { es: 'taco', enArt: 'a', esArt: 'un', cat: 'foods' },
+  cookie: { es: 'galleta', enArt: 'a', esArt: 'una', cat: 'foods' },
+  volcano: { es: 'volcán', enArt: 'a', esArt: 'un', cat: 'mountain' },
+  guitar: { es: 'guitarra', enArt: 'a', esArt: 'una', cat: 'home' },
+  windmill: { es: 'molino', enArt: 'a', esArt: 'un', cat: 'home' },
+  bicycle: { es: 'bicicleta', enArt: 'a', esArt: 'una', cat: 'vehicles' },
+  bike: { es: 'bicicleta', enArt: 'a', esArt: 'una', cat: 'vehicles' },
+  firetruck: { es: 'camión de bomberos', enArt: 'a', esArt: 'un', cat: 'vehicles' },
+  ambulance: { es: 'ambulancia', enArt: 'an', esArt: 'una', cat: 'vehicles' },
+};
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function buildProceduralRecipe(seed: number, complexity: ComplexityLevel): RecipeTile[] {
+  const variant = seed % 5;
+  const want = Math.max(5, Math.min(20, complexity * 3 + 3));
+
+  if (variant === 0) {
+    // Symmetric winged/crested figure
+    const r: RecipeTile[] = [
+      hexL('core', 0, 0),
+      tileAt('top', 'trap', 0, 1.5 * H, 0),
+      ...sym(rhombFrom('wing', { x: 1.0, y: 0 }, 0, 30)),
+      ...sym(triFrom('crest', { x: 0.5, y: 2 * H }, 0)),
+    ];
+    if (want >= 8) r.push(...sym(rhombFrom('foot', { x: 0.5, y: -H }, 270, 300)));
+    if (want >= 11) r.push(...sym(rhombFrom('wing2', { x: 1.0, y: 0 }, 30, 60)));
+    return r;
+  }
+  if (variant === 1) {
+    // Radial botanical / star burst
+    const r: RecipeTile[] = [
+      hexL('core', 0, 0),
+      ...radial6(rhombFrom('pet', { x: -0.5, y: H }, 0, 60)),
+    ];
+    if (want >= 12) r.push(...radial6(triFrom('tip', { x: 0.5, y: H }, 30)));
+    return r;
+  }
+  if (variant === 2) {
+    // Architectural stacked silhouette
+    const r: RecipeTile[] = [
+      sq('bL', -0.5, 0.5),
+      sq('bR', 0.5, 0.5),
+      tileAt('mid', 'trap', 0, 1 + H / 2, 0),
+      triFrom('roof', { x: -0.5, y: 1 + H }, 0),
+      ...sym(triFrom('side', { x: 1.0, y: 0 }, 0)),
+    ];
+    if (want >= 9) r.push(...sym(sq('wing', 1.5, 0.5)));
+    return r;
+  }
+  if (variant === 3) {
+    // Standing creature silhouette
+    const r: RecipeTile[] = [
+      hexL('body', 0, 0),
+      tileAt('head', 'hex', 0, 2 * H, 0),
+      ...sym(triFrom('ear', { x: 0.5, y: 3 * H }, 60)),
+      ...sym(rhombFrom('arm', { x: 1.0, y: H }, 330, 360)),
+      ...sym(triFrom('foot', { x: 0, y: -H }, 240)),
+    ];
+    return r;
+  }
+  // Rolling / gliding vehicle or sea creature silhouette
+  return [
+    hexL('mid', 0, 0),
+    tileAt('front', 'trap', 1.25, 0, 90),
+    rhombFrom('finTop', { x: -0.5, y: H }, 0, 60),
+    triFrom('tailT', { x: -1.0, y: 0 }, 120),
+    triFrom('tailB', { x: -1.0, y: 0 }, 240),
+    rhombFrom('baseL', { x: -0.5, y: -H }, 210, 240),
+    rhombFrom('baseR', { x: 0.5, y: -H }, 300, 330),
+  ];
+}
+
+/**
+ * Instantly creates a valid, zero-overlap bilingual pattern-block illustration
+ * straight from a typed word (no API key or copy-paste required).
+ */
+export function generateInstantDesign(
+  rawPrompt: string,
+  complexity: ComplexityLevel,
+  librarySubjects: ResolvedSubject[]
+): ActiveDesign {
+  const clean = rawPrompt.trim();
+  const displayWord = clean || 'surprise';
+  const norm = displayWord
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const tokens = norm.split(/[^a-z0-9]+/).filter(Boolean);
+
+  // 1. Check dedicated instant templates first
+  const matchedTemplate =
+    INSTANT_TEMPLATES.find((t) => t.aliases.includes(norm)) ??
+    INSTANT_TEMPLATES.find((t) =>
+      tokens.some((tok) => t.aliases.some((a) => a === tok || (tok.length >= 4 && a.includes(tok))))
+    );
+
+  if (matchedTemplate) {
+    const tiles = compileRecipe(matchedTemplate.recipe(), complexity, { skipOverlaps: true });
+    const useOriginal = !matchedTemplate.aliases.includes(norm);
+    return {
+      id: `ai-instant-${Date.now()}`,
+      source: 'ai',
+      category: matchedTemplate.category,
+      categories: [matchedTemplate.category],
+      en: useOriginal ? displayWord : matchedTemplate.en,
+      enArticle: matchedTemplate.enArticle,
+      es: useOriginal ? EXTRA_SPANISH_DICT[norm]?.es ?? matchedTemplate.es : matchedTemplate.es,
+      esArticle: matchedTemplate.esArticle,
+      complexity,
+      tiles,
+    };
+  }
+
+  // 2. Check existing rich 141-design library for semantic/keyword matches
+  const matchedLibrary =
+    librarySubjects.find((s) => {
+      const en = s.en.toLowerCase();
+      const es = s.es.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return en === norm || es === norm;
+    }) ??
+    librarySubjects.find((s) => {
+      const hay = [s.en, s.es, ...(s.keywords ?? [])]
+        .join(' ')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return tokens.some((tok) => tok.length >= 3 && hay.includes(tok));
+    });
+
+  if (matchedLibrary) {
+    const tiles = compileRecipe(matchedLibrary.recipe, complexity, { skipOverlaps: true });
+    const dict = EXTRA_SPANISH_DICT[norm];
+    const keepUserWord =
+      matchedLibrary.en.toLowerCase() !== norm &&
+      matchedLibrary.es.toLowerCase() !== displayWord.toLowerCase();
+    return {
+      id: `ai-instant-${Date.now()}`,
+      source: 'ai',
+      category: dict?.cat ?? matchedLibrary.categories[0],
+      categories: [...matchedLibrary.categories],
+      en: keepUserWord ? displayWord : matchedLibrary.en,
+      enArticle: dict?.enArt ?? matchedLibrary.enArticle,
+      es: keepUserWord ? dict?.es ?? displayWord : matchedLibrary.es,
+      esArticle: dict?.esArt ?? matchedLibrary.esArticle,
+      complexity,
+      tiles,
+    };
+  }
+
+  // 3. Procedural deterministic geometric composer for any completely novel word
+  const dict = EXTRA_SPANISH_DICT[norm];
+  const seed = hashSeed(norm);
+  const recipe = buildProceduralRecipe(seed, complexity);
+  const tiles = compileRecipe(recipe, complexity, { skipOverlaps: true });
+
+  return {
+    id: `ai-instant-${Date.now()}`,
+    source: 'ai',
+    category: dict?.cat ?? 'animals',
+    categories: [dict?.cat ?? 'animals'],
+    en: displayWord,
+    enArticle: dict?.enArt ?? (/^[aeiou]/i.test(displayWord) ? 'an' : 'a'),
+    es: dict?.es ?? displayWord,
+    esArticle: dict?.esArt ?? 'un',
+    complexity,
+    tiles,
+  };
 }

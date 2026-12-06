@@ -121,7 +121,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
             id="open-ai-settings-btn"
             type="button"
             className="playroom-btn"
-            onClick={() => s.onOpenAiModal(s.hasApiKey ? 'api' : 'bridge', trimmedQuery)}
+            onClick={() => s.onOpenAiModal('create', trimmedQuery)}
           >
             <Sparkles size={15} />
             <span>AI Maker</span>

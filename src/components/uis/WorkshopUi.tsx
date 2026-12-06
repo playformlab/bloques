@@ -149,10 +149,10 @@ export function WorkshopUi({ s }: { s: StudioController }) {
             id="open-ai-settings-btn"
             type="button"
             className="header-btn"
-            onClick={() => s.onOpenAiModal(s.hasApiKey ? 'api' : 'bridge', trimmedQuery)}
+            onClick={() => s.onOpenAiModal('create', trimmedQuery)}
           >
             <Sparkles size={14} />
-            <span>AI &amp; Box</span>
+            <span>AI Maker</span>
             {s.hasApiKey && <span className="status-dot" aria-label="API connected" />}
           </button>
           <button

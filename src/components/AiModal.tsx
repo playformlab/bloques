@@ -13,7 +13,7 @@ import type {
 } from '../types';
 import { ShapeIcon } from './ShapeIcon';
 
-export type ModalTab = 'bridge' | 'api' | 'box';
+export type ModalTab = 'create' | 'bridge' | 'api' | 'box';
 
 interface AiModalProps {
   open: boolean;
@@ -31,9 +31,12 @@ interface AiModalProps {
   onUpdateSheetSettings: (patch: Partial<SheetSettings>) => void;
   onUpdateBoxLimit: (shape: ShapeId, count: number) => void;
   onResetBoxLimits: () => void;
+  onGenerateInstant: (subject: string, lv: ComplexityLevel) => void;
   onGenerateWithApi: (subject: string, lv: ComplexityLevel) => Promise<void>;
   onImportPastedJson: (jsonText: string, subject: string, lv: ComplexityLevel) => void;
 }
+
+const QUICK_IDEAS = ['unicorn', 'dinosaur', 'pizza', 'mermaid', 'castle', 'shark'];
 
 export function AiModal({
   open,
@@ -51,11 +54,12 @@ export function AiModal({
   onUpdateSheetSettings,
   onUpdateBoxLimit,
   onResetBoxLimits,
+  onGenerateInstant,
   onGenerateWithApi,
   onImportPastedJson,
 }: AiModalProps) {
   const [tab, setTab] = useState<ModalTab>(initialTab);
-  const [subject, setSubject] = useState(initialPrompt || 'dinosaur');
+  const [subject, setSubject] = useState(initialPrompt || '');
   const [lv, setLv] = useState<ComplexityLevel>(complexity);
   const [pastedJson, setPastedJson] = useState('');
   const [copied, setCopied] = useState(false);
@@ -99,6 +103,21 @@ export function AiModal({
     }
   };
 
+  const handleQuickCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const word = subject.trim();
+    if (!word) {
+      setLocalError('Write any word (e.g. unicorn, dinosaur, pizza).');
+      return;
+    }
+    if (aiSettings.apiKey.trim()) {
+      await onGenerateWithApi(word, lv);
+    } else {
+      onGenerateInstant(word, lv);
+    }
+  };
+
   const handleApiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
@@ -119,46 +138,131 @@ export function AiModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-card" role="dialog" aria-modal="true" aria-label="AI & Box Settings">
+      <div className="modal-card" role="dialog" aria-modal="true" aria-label="AI Maker">
         <div className="modal-header">
-          <div className="modal-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'bridge'}
-              className={`modal-tab ${tab === 'bridge' ? 'is-active' : ''}`}
-              onClick={() => setTab('bridge')}
-            >
-              <ClipboardCopy size={14} />
-              <span>Copy-Paste AI (No Key)</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'api'}
-              className={`modal-tab ${tab === 'api' ? 'is-active' : ''}`}
-              onClick={() => setTab('api')}
-            >
-              <KeyRound size={14} />
-              <span>Personal API Key</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'box'}
-              className={`modal-tab ${tab === 'box' ? 'is-active' : ''}`}
-              onClick={() => setTab('box')}
-            >
-              <SlidersHorizontal size={14} />
-              <span>Tiles &amp; Box</span>
-            </button>
-          </div>
+          {tab === 'create' ? (
+            <div className="modal-simple-title">
+              <Sparkles size={16} />
+              <span>AI Maker</span>
+            </div>
+          ) : (
+            <div className="modal-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                className="modal-tab"
+                onClick={() => setTab('create')}
+              >
+                <Sparkles size={14} />
+                <span>Create</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'box'}
+                className={`modal-tab ${tab === 'box' ? 'is-active' : ''}`}
+                onClick={() => setTab('box')}
+              >
+                <SlidersHorizontal size={14} />
+                <span>Tiles &amp; Box</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'api'}
+                className={`modal-tab ${tab === 'api' ? 'is-active' : ''}`}
+                onClick={() => setTab('api')}
+              >
+                <KeyRound size={14} />
+                <span>API Key</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'bridge'}
+                className={`modal-tab ${tab === 'bridge' ? 'is-active' : ''}`}
+                onClick={() => setTab('bridge')}
+              >
+                <ClipboardCopy size={14} />
+                <span>Copy-Paste JSON</span>
+              </button>
+            </div>
+          )}
           <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>
         </div>
 
         <div className="modal-body">
+          {tab === 'create' && (
+            <form className="modal-stack" onSubmit={handleQuickCreate}>
+              <div className="field-block">
+                <label htmlFor="ai-maker-word-input">What do you want to build?</label>
+                <input
+                  id="ai-maker-word-input"
+                  type="text"
+                  className="field-input is-large"
+                  placeholder="Write any word (e.g. unicorn, dinosaur, pizza…)"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  autoFocus
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="quick-ideas-row" aria-label="Quick ideas">
+                {QUICK_IDEAS.map((idea) => (
+                  <button
+                    key={idea}
+                    type="button"
+                    className="quick-idea-chip"
+                    onClick={() => {
+                      if (aiSettings.apiKey.trim()) {
+                        void onGenerateWithApi(idea, lv);
+                      } else {
+                        onGenerateInstant(idea, lv);
+                      }
+                    }}
+                  >
+                    {idea}
+                  </button>
+                ))}
+              </div>
+
+              {(localError || error) && <p className="inline-error">{localError || error}</p>}
+
+              <div className="modal-actions is-simple-footer">
+                <div className="modal-footer-links">
+                  <button type="button" className="text-btn" onClick={() => setTab('box')}>
+                    Tile &amp; box size
+                  </button>
+                  <button type="button" className="text-btn" onClick={() => setTab('api')}>
+                    API key &amp; advanced
+                  </button>
+                </div>
+                <button
+                  id="ai-maker-submit-btn"
+                  type="submit"
+                  className="btn-primary"
+                  disabled={isGenerating}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 size={14} className="spin" />
+                      <span>Building…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      <span>Make illustration</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+
           {tab === 'bridge' && (
             <div className="modal-stack">
               <p className="modal-intro">

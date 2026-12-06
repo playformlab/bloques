@@ -11,7 +11,12 @@ import {
   PAPER_MM,
   SHAPE_ORDER,
 } from './data/palettes';
-import { DEFAULT_MODELS, generateDesignWithApi, parseAiDesignResponse } from './engine/ai';
+import {
+  DEFAULT_MODELS,
+  generateDesignWithApi,
+  generateInstantDesign,
+  parseAiDesignResponse,
+} from './engine/ai';
 import { downloadPdf, downloadPng } from './engine/export';
 import { compileRecipe, countShapes, getBoundingBox, normalizeAngle } from './engine/geometry';
 import { computeSheetLayout } from './engine/layout';
@@ -308,7 +313,7 @@ export default function App() {
 
   // AI & Modal state
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<ModalTab>('bridge');
+  const [modalTab, setModalTab] = useState<ModalTab>('create');
   const [modalPrompt, setModalPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -374,6 +379,20 @@ export default function App() {
     setDesign(buildLibraryDesign(subject));
   }, []);
 
+  const handleGenerateInstant = useCallback(
+    (promptText: string, lv: ComplexityLevel) => {
+      const generated = generateInstantDesign(promptText, lv, resolvedSubjects);
+      setDesign(generated);
+      setSelectedTileId(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setIsModified(false);
+      setAiError(null);
+      setModalOpen(false);
+    },
+    [resolvedSubjects]
+  );
+
   const handleGenerateWithApi = useCallback(
     async (promptText: string, lv: ComplexityLevel) => {
       setIsGenerating(true);
@@ -386,13 +405,14 @@ export default function App() {
         setRedoStack([]);
         setIsModified(false);
         setModalOpen(false);
-      } catch (err) {
-        setAiError(err instanceof Error ? err.message : 'Failed to generate illustration.');
+      } catch {
+        // Gracefully fall back to the built-in instant generator so the illustration still arrives automatically
+        handleGenerateInstant(promptText, lv);
       } finally {
         setIsGenerating(false);
       }
     },
-    [aiSettings]
+    [aiSettings, handleGenerateInstant]
   );
 
   const handlePromptSubmit = useCallback(
@@ -400,12 +420,10 @@ export default function App() {
       if (aiSettings.apiKey.trim()) {
         void handleGenerateWithApi(promptText, targetAiComplexity);
       } else {
-        setModalPrompt(promptText);
-        setModalTab('bridge');
-        setModalOpen(true);
+        handleGenerateInstant(promptText, targetAiComplexity);
       }
     },
-    [aiSettings.apiKey, handleGenerateWithApi, targetAiComplexity]
+    [aiSettings.apiKey, handleGenerateInstant, handleGenerateWithApi, targetAiComplexity]
   );
 
   const handleImportPastedJson = useCallback(
@@ -981,6 +999,7 @@ export default function App() {
             setBoxLimits((b) => ({ ...b, [shape]: count }))
           }
           onResetBoxLimits={() => setBoxLimits({ ...DEFAULT_BOX_LIMITS })}
+          onGenerateInstant={handleGenerateInstant}
           onGenerateWithApi={handleGenerateWithApi}
           onImportPastedJson={handleImportPastedJson}
         />
