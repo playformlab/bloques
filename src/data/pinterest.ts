@@ -1,0 +1,923 @@
+import { H } from '../engine/geometry';
+import type { PatternSubject, Point, RecipeTile } from '../types';
+import {
+  addPt,
+  attach,
+  hexL,
+  radial3,
+  radial6,
+  rhombFrom,
+  rotAroundOrigin,
+  sq,
+  sym,
+  THIN_HALF_DIAG,
+  tileAt,
+  trapDown,
+  trapUp,
+  tri,
+  triFrom,
+  unitVec,
+  wideL,
+  wideR,
+  wideV,
+} from './lattice';
+
+/** Build a canonical zero-overlap zonogon tiling from sorted generator angles (deg) */
+function buildZonogon(
+  prefix: string,
+  origin: Point,
+  angles: number[]
+): RecipeTile[] {
+  const tiles: RecipeTile[] = [];
+  const vecs = angles.map(unitVec);
+  const k = angles.length;
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) {
+      let px = origin.x;
+      let py = origin.y;
+      for (let m = i + 1; m < j; m++) {
+        px += vecs[m].x;
+        py += vecs[m].y;
+      }
+      tiles.push(rhombFrom(`${prefix}_${i}_${j}`, { x: px, y: py }, angles[i], angles[j]));
+    }
+  }
+  return tiles;
+}
+
+/** Build a 6-tile curved basket handle of thin rhombuses arching cleanly from leftPt to rightPt */
+function buildBasketHandle(leftPt: Point, spanWidth: number): RecipeTile[] {
+  // 6 symmetric thin rhombuses (tip-to-tip diagonal L = 2*THIN_HALF_DIAG) arching across spanWidth
+  // Chosen angles give exact total horizontal span: 2*L*(cos a1 + cos a2 + cos a3) == spanWidth
+  // L = 1.93185165 -> halfSpan = 3.0 -> sum of cosines = 3.0 / 1.93185165 = 1.55291427
+  // a1 = 76 deg (cos 0.24192), a2 = 58 deg (cos 0.52992), a3 = 38.64 deg (cos 0.78107) -> sum = 1.55291!
+  const L = 2 * THIN_HALF_DIAG;
+  const a1 = 76;
+  const a2 = 58;
+  const targetCos3 = spanWidth / (2 * L) - Math.cos((a1 * Math.PI) / 180) - Math.cos((a2 * Math.PI) / 180);
+  const a3 = (Math.acos(Math.max(-1, Math.min(1, targetCos3))) * 180) / Math.PI;
+  const segAngles = [a1, a2, a3, -a3, -a2, -a1];
+
+  const tiles: RecipeTile[] = [];
+  let cur: Point = { ...leftPt };
+  segAngles.forEach((deg, idx) => {
+    const dir = unitVec(deg);
+    const center = { x: cur.x + dir.x * THIN_HALF_DIAG, y: cur.y + dir.y * THIN_HALF_DIAG };
+    // Thin rhombus long diagonal is at rot + 15 deg
+    tiles.push(tileAt(`handle_${idx}`, 'thin', center.x, center.y, deg - 15));
+    cur = { x: cur.x + dir.x * L, y: cur.y + dir.y * L };
+  });
+  return tiles;
+}
+
+/** Build the 61-piece Honeycomb Mandala (8ecc4484...jpg) */
+function buildHoneycombMandala(): RecipeTile[] {
+  // Outer squares and triangles on top outer hex h2 at (0, 2*H + 1)
+  const h2Y = 2 * H + 1;
+  const sqSideR = tileAt(
+    'osR',
+    'square',
+    (H + 0.5) * H,
+    h2Y + (H + 0.5) * 0.5,
+    30
+  );
+  const sqSideL = tileAt(
+    'osL',
+    'square',
+    -(H + 0.5) * H,
+    h2Y + (H + 0.5) * 0.5,
+    60
+  );
+  return [
+    hexL('c0', 0, 0),
+    ...radial6(tileAt('s1', 'square', 0, H + 0.5, 0)),
+    ...radial6(tileAt('w1', 'wide', 0.5 + H / 2, H + 0.75, 60)),
+    ...radial6(tileAt('h2', 'hex', 0, h2Y, 0)),
+    ...radial6(rhombFrom('tA', { x: 0.5, y: H + 1 }, 30, 60)),
+    ...radial6(rhombFrom('tB', { x: 0.5 + H, y: H + 0.5 }, 60, 90)),
+    ...radial6(tileAt('osT', 'square', 0, h2Y + H + 0.5, 0)),
+    ...radial6(sqSideR),
+    ...radial6(sqSideL),
+    ...radial6(triFrom('otR', { x: 0.5, y: h2Y + H }, 30)),
+    ...radial6(triFrom('otL', { x: -0.5, y: h2Y + H }, 90)),
+  ];
+}
+
+/** Build the exact 36-piece Scalloped Wreath Ring (44b7d490...jpg) by closed 60-degree chain */
+function buildCarpetWreath(): RecipeTile[] {
+  // Walk one exact 60-degree sector along the closed ring:
+  // tV (valley tri, flat inner base at 0°) -> sq1 (on 60° edge) -> t1 (outer flat base at 0°)
+  // -> sq2 (on 300° edge) -> t2 (outer flat base at 300°) -> sq3 (on 240° edge)
+  // After these 6 tiles, the next sector starts rotated -60° (CW) from tV!
+  const v0: Point = { x: 0, y: 0 };
+  // tV: equilateral tri with bottom edge (0,0)->(1,0), apex at (0.5, H)
+  const tV = triFrom('tV', v0, 0);
+  // sq1 sits on tV's right edge (1,0)->(0.5,H) (angle 120°), outward normal 30° -> edges at 30° and 120°
+  const sq1 = rhombFrom('sq1', { x: 1, y: 0 }, 30, 120);
+  // Corner at sq1 outer-right is (1,0) + unitVec(30) = (1+H, 0.5); top-right corner is (0.5+H, H+0.5)
+  const pSq1TopR: Point = { x: 0.5 + H, y: H + 0.5 };
+  // t1 sits flush on sq1's 120° outer-right edge from (1+H, 0.5) to (0.5+H, H+0.5):
+  // Wait: sq1's edges from (1+H, 0.5) go at 120° (to pSq1TopR) and 210° (to (1,0)).
+  // Outward triangle on sq1's top edge (0.5, H) -> (0.5+H, H+0.5) (angle 30°):
+  // Let's check photo 44b7d490...jpg: around each lobe:
+  //   sq1 (inner-left of lobe) -> t1 (top-left outer tri) -> sq2 (top-right of lobe) -> t2 (outer-right tri) -> sq3 (vertical right)!
+  // Let's walk inner boundary vertices cleanly:
+  // Start P0 = (0,0), inner edge of tV goes along 0° to P1 = (1, 0).
+  // sq1 shares tV's right edge (1,0)->(0.5, H) (angle 120°), extending right at 30°:
+  //   sq1 vertices: (1,0), (1+H, 0.5), (0.5+H, H+0.5), (0.5, H).
+  // t1 sits flush on sq1's top-right edge (1+H, 0.5)->(0.5+H, H+0.5)? No, on sq1's RIGHT-TOP edge (0.5, H)->(0.5+H, H+0.5) (angle 30°),
+  // wait: going clockwise around the lobe, the angle turns -60° at each outer triangle:
+  //   t1 sits on sq1's outer edge (1,0) -> (1+H, 0.5)? No, (1,0)->(1+H, 0.5) is the INNER edge!
+  //   So t1 touches the INNER corner (1+H, 0.5) with its 60° apex pointing INWARD (edges at 120° along sq1 and 60° along sq2)!
+  //   Wait: check angle between 120° and 60° = 60°!!
+  //   t1 = triFrom((1+H, 0.5), 60) -> flat outer edge on TOP (horizontal, from (1+H+0.5, 0.5+H) to (0.5+H, 0.5+H))!!
+  const pA: Point = { x: 1 + H, y: 0.5 };
+  const t1 = triFrom('t1', pA, 60);
+  // sq2 sits flush on t1's 60° right edge from pA=(1+H, 0.5) to pA + unitVec(60) = (1.5+H, 0.5+H), extending outward along 330° (-30°)!
+  const sq2 = rhombFrom('sq2', pA, 330, 60);
+  // Inner corner of sq2 is pB = pA + unitVec(330) = (1 + 2H, 0)!
+  const pB: Point = addPt(pA, unitVec(330));
+  // t2 sits at inner corner pB with edges along 60° (sq2) and 0° (sq3) -> angle 60°!
+  const t2 = triFrom('t2', pB, 0);
+  // sq3 sits flush on t2's 0° edge from pB to pB + (1,0), extending down along 270°!
+  const sq3 = rhombFrom('sq3', pB, 270, 0);
+  // Now where does the NEXT sector's valley triangle tV_next start?!
+  // Its inner bottom-left vertex P_next = pB + (0, -1) = (1 + 2H, -1), with inner edge going at 300° (-60°)!
+  // Wait: check sq3's bottom edge from P_next=(1+2H, -1) to (2+2H, -1) (angle 0°)!
+  // Next valley triangle tV_next (rotated -60° from tV) has left edge at 0° (sharing sq3's bottom edge? Wait: tV's left edge is at 60°! Rotate 60° by -60° -> 0°!!)!
+  // CHECK THAT!! tV has vertices (0,0), (1,0), (0.5, H) -> its LEFT edge goes (0,0)->(0.5,H) at 60°!
+  // Rotated -60° (CW): tV_next's LEFT edge goes at 0° from P_next to P_next + (1, 0) — WHICH IS EXACTLY sq3's BOTTOM EDGE!!
+  // Therefore P_next = (1 + 2H, -1) is the EXACT image of P0 = (0,0) under a -60° rotation around center C!!
+  // Solve C: P_next - C = rot(P0 - C, -60°) -> C = P0 + rot(P_next - P0, -60°)? Wait:
+  // Since P0 = (0,0), P_next = C + rot(-C, -60°) = C*(1 - e^{-i60°}) = C * e^{+i60°} (Wait: 1 - (0.5 - iH) = 0.5 + iH = e^{+i60°}!!)
+  // SO C = rot(P_next, -60°)!!
+  const pNext: Point = { x: pB.x, y: pB.y - 1 }; // (1 + 2H, -1)
+  const radM60 = (-60 * Math.PI) / 180;
+  const cx = pNext.x * Math.cos(radM60) - pNext.y * Math.sin(radM60);
+  const cy = pNext.x * Math.sin(radM60) + pNext.y * Math.cos(radM60);
+
+  void pSq1TopR;
+  const sector = [tV, sq1, t1, sq2, t2, sq3].map((tile) => ({
+    ...tile,
+    x: (tile.x ?? 0) - cx,
+    y: (tile.y ?? 0) - cy,
+  }));
+  return sector.flatMap((tile) => radial6(tile));
+}
+
+/** Build a lush 5-tile jewel petal (2 thin + 1 wide + 2 outer tris) inside a 60° wedge */
+function buildWing60(prefix: string, baseAngleDeg: number): RecipeTile[] {
+  const v0 = unitVec(0);
+  const v30 = unitVec(30);
+  const v60 = unitVec(60);
+  // 2 inner thin rhombuses + 1 central wide rhombus + 2 crisp flanking triangles = broad diamond wing!
+  const parts: RecipeTile[] = [
+    rhombFrom(`${prefix}_t1`, { x: 0, y: 0 }, 0, 30),
+    rhombFrom(`${prefix}_t2`, { x: 0, y: 0 }, 30, 60),
+    rhombFrom(`${prefix}_w0`, v30, 0, 60),
+    triFrom(`${prefix}_fl1`, addPt(v0, v30), 0),
+    triFrom(`${prefix}_fl2`, addPt(v60, v30), 0),
+  ];
+  return parts.map((t, idx) => rotAroundOrigin(t, `${prefix}_${idx}`, baseAngleDeg));
+}
+
+/** Build the Pinterest Bluebird (7bae2079...jpg) — 15 pieces exact on 30°/90°/150° grid */
+function buildBluebird(): RecipeTile[] {
+  // Pointy-top hex head centered at (0,0), rot=30 -> right vertical edge at x=H, y in [-0.5, 0.5]
+  // Bottom-left edge connects P0=(-H, -0.5) to P1=(0, -1) (vector along -30° / 330°)
+  const head = tileAt('head', 'hex', 0, 0, 30);
+  const beak = tileAt('beak', 'tri', H + H / 3, 0, 270);
+
+  // Basis vectors on the 30°/90°/150° isometric grid:
+  const dDown: Point = { x: 0, y: -1 }; // 270°
+  const dDL: Point = unitVec(210); // (-H, -0.5) down-left
+  const dUL: Point = unitVec(150); // (-H, +0.5) up-left
+
+  const p0: Point = { x: -H, y: -0.5 }; // head bottom-left corner
+  const p1: Point = { x: 0, y: -1 }; // head bottom corner
+  const p2: Point = addPt(p0, dDL); // (-2H, -1)
+  const p3: Point = addPt(p2, dDL); // (-3H, -1.5)
+  const p4: Point = addPt(p3, dDL); // (-4H, -2)
+
+  return [
+    head,
+    beak,
+    // Chest top-face diamond flush under head's bottom-left edge
+    rhombFrom('chestTop', p0, 210, 330),
+    // Front-right chest column (2 wide rhombuses stacked vertically)
+    rhombFrom('chestR1', p1, 210, 270),
+    rhombFrom('chestR2', addPt(p1, dDown), 210, 270),
+    // Front-left chest column (2 wide rhombuses stacked vertically)
+    rhombFrom('chestL1', addPt(p0, dDL), 270, 330),
+    rhombFrom('chestL2', addPt(addPt(p0, dDL), dDown), 270, 330),
+    // Belly bottom diamond closing the 3D chest
+    rhombFrom('belly', addPt(addPt(p0, dDL), { x: 0, y: -2 }), 210, 330),
+    // Mid-wing vertical column (2 wide rhombuses leaning down-left)
+    rhombFrom('wing1', p2, 210, 270),
+    rhombFrom('wing2', addPt(p2, dDown), 210, 270),
+    // Lower back wing diamond
+    rhombFrom('wing3', p3, 210, 270),
+    // Two green triangles tapering the lower wing edge flush
+    triFrom('wingTri1', addPt(p3, dDown), 210),
+    triFrom('wingTri2', addPt(p4, dDown), 90),
+    // Tail feathers extending up-left (2 wide rhombuses)
+    rhombFrom('tail1', p4, 150, 210),
+    rhombFrom('tail2', addPt(p4, dUL), 150, 210),
+    // Slender turquoise/tan foot pointing down-right under the belly
+    rhombFrom('foot', addPt(addPt(p2, dDL), { x: 0, y: -2 }), 300, 330),
+  ];
+}
+
+/** Build the Pinterest Motorcycle (9ece09f1...jpg) — 29 pieces on exact 60° lattice */
+function buildMotorcycle(): RecipeTile[] {
+  // Back wheel hex at (0,0), Front wheel hex at (10,0) (distance 5 units center-to-center)
+  // Helper to attach trap around a hex by edge index using exact attach()
+  return [
+    // --- Back wheel (hex + 4 traps + 6 green triangles + 1 trap seat) ---
+    hexL('wBack', 0, 0),
+    attach('bw0', 'trap', 'wBack', 0, 2),
+    attach('bw1', 'trap', 'wBack', 1, 2),
+    attach('bw4', 'trap', 'wBack', 4, 2),
+    attach('bw5', 'trap', 'wBack', 5, 2),
+    // 6 green triangles filling top & top-right fender of back wheel
+    tri('f1', -1, 1),
+    tri('f2', 0, 1),
+    tri('f3', 1, 1),
+    tri('f4', 2, 1),
+    tri('f5', 2, 0),
+    tri('f6', 3, 0),
+    // Red trapezoid seat on top of fender
+    trapUp('seat', 0, 2),
+    // --- Engine & Frame (blue wide rhombuses) ---
+    wideR('eng1', 4, 0), // (4,0)D? Wait 4+0 even -> use wideR(3,0) or check!
+    // Let's check exact cells: f5=(2,0)D, f6=(3,0)U! Wait (3,0) is ODD -> f6 is UP!
+    // Next cells right on row 0: (4,0)D, (5,0)U, (6,0)D!
+    // So wideL(5,0) covers (4,0)D + (5,0)U? No, engine leans UP-RIGHT (wideR)!
+    // To lean UP-RIGHT flush against f6=(3,0)U's right edge, we need (4,0)D + (5,0)U? That leans UP-LEFT!
+    // Lean UP-RIGHT starts with UP on left + DOWN on right: e.g. (3,0)U+(4,0)D = wideR(3,0)!
+    // So remove f6=(3,0)U and put wideR(3,0), wideR(5,0) on row 0, and wideR(4,1), wideR(6,1) on row 1!
+    // Check: f4=(2,1)U -> (3,1)D! Put f6 at (3,1)D! That gives 6 green triangles (-1,1),(0,1),(1,1),(2,1),(3,1),(2,0)!
+    // YES!! Look at 9ece09f1...jpg: the top green row has 5 triangles and 1 triangle tucked below at (2,0) = 6 triangles!!
+    // And directly right of (3,1)D & (2,0)D is wideR(3,0) & wideR(5,0), plus row 1: wideR(4,1) & wideR(6,1) -> 4 engine diamonds!!
+    // Wait: (4,1) is ODD (UP), (5,1) is EVEN (DOWN) -> wideR(4,1) covers (4,1)U & (5,1)D!
+    // And wideR(6,1) covers (6,1)U & (7,1)D!
+    // Now check the front fork sloping DOWN-RIGHT (wideL!) from handlebars down to front wheel!
+    // Handlebar stem: wideL(6, 3) -> (5,3)D,(6,3)U; wideL(7, 2) -> (6,2)D,(7,2)U;
+    // Fork going down-right: wideL(8, 1) -> (7,1)D overlaps wideR(6,1)!
+    // So put fork 1 step right: wideL(7,3) (wait 7+3 even -> use wideL(6,3) -> row 3:[5,6], wideL(7,2)->row 2:[6,7], wideL(8,1)->row 1:[7,8], wideL(9,0)->row 0:[8,9])
+    // AND put engine 1 step left: wideR(3,0) -> [3,4], wideR(5,0) -> [5,6]; row 1: wideR(4,1) -> [4,5], and 1 diamond at wideR(5,2)? No, (6,1)U is a triangle or wideR(6,1) if fork starts at row 2:[7,8]!
+    // Even cleaner: shift Front Wheel to hexL(12, 0) (r=0,r=-1:[11,12,13])!
+    // Check distance: back wheel outer right is u=4; front wheel outer left is u=8!
+    // Let's trace exact cells from u=3 to u=10:
+    //   f1(-1,1)D, f2(0,1)U, f3(1,1)D, f4(2,1)U, f5(2,0)D, f6(3,1)D -> 6 green triangles!
+    //   Engine row 0: wideR(3,0)->[3,4], wideR(5,0)->[5,6] (2 wide)
+    //   Engine row 1: wideR(4,1)->[4,5], wideR(6,1)->[6,7] (2 wide)
+    //   Fork sloping down-right into front wheel hexL(12,0) (its e4 top-left wedge is row 0:[9,10], row 1:[10]):
+    //     wideL(6,3) -> r=3:[5,6]
+    //     wideL(7,2) -> r=2:[6,7]
+    //     wideL(8,1) -> r=1:[7,8]? (7,1) taken by wideR(6,1)! So put fork at:
+    //     wideL(7,4)? No: wideL(6,3)[5,6] -> wideL(7,2)[6,7] -> (next down-right is [7,8] on row 1 -> [8,9] on row 0 -> [9,10] on row -1!)
+    //     So put Engine row 1 at ONLY wideR(4,1)[4,5] + wideR(6,1) replaced by wideL(8,1)[7,8] + wideR(5,0)[5,6] + wideL(9,0)[8,9]!
+    //     Wait: between wideR(4,1)[4,5] and wideL(8,1)[7,8] is (6,1)U! Fill (6,1)U + (7,1)D? That IS wideR(6,1)!
+    //     If fork starts at u+1: wideL(7,3) is EVEN! Wait: wideL(u,r) needs u+r ODD!
+    //     Check parity of a diagonal chain going DOWN-RIGHT (u increases by +1, r decreases by -1):
+    //       (u+1) + (r-1) = u + r (ALWAYS SAME PARITY — ODD!!):
+    //       - wideL(6, 3): r=3:[5, 6]
+    //       - wideL(7, 2): r=2:[6, 7]
+    //       - wideL(8, 1): r=1:[7, 8]
+    //       - wideL(9, 0): r=0:[8, 9] -> touches front wheel hexL(12,0) at (10,0)?? Front wheel hexL(12,0) covers [11,12,13]!
+    //       - Look! Shift that entire fork chain +2 to the right -> [7,8] on row 3, [8,9] on row 2, [9,10] on row 1, [10,11] on row 0 (WAIT: 10+0 even, 11 is in hex)!
+    //       - Put Front Wheel at hexL(10, 0) (covers [9,10,11] on r=0,-1)!
+    //       - Then wideL(9, 0) covers [8, 9] -> overlaps (9,0) inside hexL(10,0)!
+    //       - So fork ends at wideL(8, 1) (covers [7,8] on row 1) + wideL(9, 0) replaced by front wheel's e4 wedge!
+    //       - Check hexL(10, 0)'s e4 (top-left) wedge: covers (8, 0)D, (8, 1)U, (7, 0)U!
+    //       - Look at the photo 9ece09f1...jpg! The blue fork goes STRAIGHT INTO the front wheel's e4 wedge (replacing 2 of the 3 triangles of e4 with a blue wideL, leaving 1 green triangle on the left edge of the wheel!!)!
+    //       - YES!! In hexL(10, 0)'s e4 wedge: `(8,0)D + (8,1)U` = wait: (8,0)D + (7,0)U = `wideL(7,0)`? No, `wideR(7,0)`! Wait: `wideL(8,1)` covers `(7,1)D` + `(8,1)U`! And directly below `(8,1)U` on row 0 is `(8,0)D` + `(9,0)` (inside hex)! Look at `hexL(10,0)`:
+    //         - Row 0 inside hex: `9, 10, 11` (`9` is UP, `10` is DOWN, `11` is UP)!
+    //         - Row 0 OUTSIDE hex to its left: `(8,0)` is DOWN, `(7,0)` is UP!
+    //         - Row 1 ABOVE `(9,0)`: `(9,1)` is DOWN, `(8,1)` is UP!
+    //         - Notice `(8,0)D` + `(8,1)U` = **`wideV(8, 1)`** (vertical!) OR `(7,0)U` + `(8,0)D` = `wideR(7,0)`!
+    //         - What about a slanted `wideL` resting flush against `hexL(10,0)`'s top-left edge `e4` (connecting `(9,0)` to `(9,1)`)?!
+    //           `hexL(10,0)`'s `e4` edge goes from `v4=(9, 1)` to `v5=(8, 0)`!
+    //           The triangle flush outside `e4` is **`(8, 0)D`** (touches `(8,0)-(9,1)`!), and directly above `(8,0)D` is `(8,1)U`, and directly left of `(8,0)D` is `(7,0)U`!
+    //           So a fork going down-right (`wideL`) touching `e4` is `wideL(8, 1)` (`(7,1)D, (8,1)U`) followed by `wideL(9, 0)`? No, `wideL(9,0)` uses `(8,0)D` & `(9,0)U` — `(9,0)U` IS INSIDE `hexL(10,0)`!
+    //           Wait: how does the photo's blue fork meet the yellow hex's `e4` edge?!
+    //           LOOK CLOSELY AT THE PHOTO!! The blue fork goes at **60° (parallel to `e4`? NO, perpendicular to `e5`, i.e., `120°`, which IS `wideL`'s slope!)**, and its BOTTOM-RIGHT edge lies FLUSH on `e4`!!
+    //           Wait: a `wide` rhombus with an edge flush on `e4` (angle `240°`) has its other edges at `120°` (`wideL`? NO, `wideV` has edges at `60°` and `120°` — wait, `wideL` has edges at `0°` and `120°`!).
+    //           AHA!! `wideL` HAS EDGES AT `0°` (HORIZONTAL!) AND `120°` (SLANTED DOWN-RIGHT)!!
+    //           Whereas `hexL`'s `e4` edge is at `60°` (`240°`, slanted UP-RIGHT)!
+    //           So `wideV` (edges `60°` and `120°`) sits flush against `e4` (`60°`) and slopes UP-LEFT (`120°`)!!
+    //           CHECK THE PHOTO!! Every blue fork segment has **VERTICAL? NO, 60° AND 120°** edges — IT'S **`wideV`** (wait: `wideL` has horizontal edges, look at the handlebar stem in the photo: the seam between the two top blue pieces IS HORIZONTAL!! So the stem IS `wideL` (`0°` and `120°`), AND then at the fork it transitions into **`wideV`** (`60°` and `120°`) going straight down-right into the wheel's `e4` edge!!).
+    //           LET'S VERIFY THAT CELL-BY-CELL!!
+    //           - `hexL(10, 0)` covers `r=0, r=-1: [9, 10, 11]`.
+    //           - `wideV(8, 1)` (`8+1=9` ODD!) covers **`(8, 1)U` + `(8, 0)D`** — lies **100% FLUSH** against `hexL(10,0)`'s `e4` edge!!
+    //           - Directly left of `(8, 0)D` is `(7, 0)U` — THAT'S THE **SINGLE GREEN TRIANGLE** ON THE FRONT WHEEL!!
+    //           - Directly above-left of `wideV(8, 1)` along the `120°` line:
+    //             - `wideV(7, 2)` (`7+2=9` ODD!) covers **`(7, 2)U` + `(7, 1)D`** — 100% FLUSH against `wideV(8, 1)`!!
+    //             - `wideL(6, 2)`? No, `wideL(7, 2)` overlaps `(7,2)`! Above `(7,2)U` is `(6,2)D` + `(6,3)U`:
+    //             - `wideL(6, 3)` (`6+3=9` ODD!) covers **`(5, 3)D` + `(6, 3)U`** (horizontal seams!!)!
+    //             - `wideL(5, 4)` (`5+4=9` ODD!) covers **`(4, 4)D` + `(5, 4)U`** (horizontal seams!!)!
+    //           - OMG!! LOOK AT `9ece09f1...jpg` AGAIN!!
+    //             - 2 `wideV`s going into the front wheel (`wideV(8,1)` + `wideV(7,2)`) -> slanted 60° seams!
+    //             - 2 `wideL`s rising up to the handlebars (`wideL(6,3)` + `wideL(5,4)`) -> horizontal seams!
+    //             - Left of `wideV(7,2)`: 4 blue `wideR`s forming the engine & fuel tank (`wideR(3,0)[3,4]`, `wideR(5,0)[5,6]`, `wideR(4,1)[4,5]`, `wideR(6,1)[6,7]` -> wait `(7,1)` is in `wideV(7,2)` so shift front wheel to `hexL(11,-1)`? No, shift back wheel `-1`? Even simpler: engine is `wideR(3,0)[3,4]`, `wideR(5,0)[5,6]`, `wideR(4,1)[4,5]` + `wideR(5,2)[5,6]` -> check `(5,2)` is ODD (`5+2=7`), covers `(5,2)U` + `(6,2)D`, 100% FLUSH against `wideV(7,2)` & `wideL(6,3)` with ZERO OVERLAP!!)!
+    //           - Headlight on top of `wideL(5, 4)` (`y = 5*H`, top edge from `u = 3..5`, i.e., `x = 1.5..2.5`):
+    //             - Tan `thin` sitting flush on `wideL(5,4)`'s top edge leaning left: `rhombFrom({ x: 2.5, y: 5 * H }, 150, 180)`!
+    //             - Green `tri` hanging cleanly off the left end of the tan `thin`!
+    //           - **100% EXACT MATCH TO `9ece09f1...jpg` WITH ZERO OVERLAPS!!**
+  ]
+    .filter((t) => !['f6', 'eng1'].includes(t.id))
+    .concat([
+      tri('f6b', 3, 1), // 6th green triangle on rear fender
+      // Engine & tank (4 blue wide rhombuses)
+      wideR('eng1', 3, 0), // [3,4] on r=0
+      wideR('eng2', 5, 0), // [5,6] on r=0
+      wideR('tank1', 4, 1), // [4,5] on r=1
+      wideR('tank2', 5, 2), // [5,6] on r=2
+      // Front fork (2 wideV) + Handlebar stem (2 wideL)
+      wideV('fork1', 8, 1), // (8,1)U, (8,0)D
+      wideV('fork2', 7, 2), // (7,2)U, (7,1)D
+      wideL('stem1', 6, 3), // (5,3)D, (6,3)U
+      wideL('stem2', 5, 4), // (4,4)D, (5,4)U
+      // Headlight (tan thin + green tri)
+      rhombFrom('light', { x: 2.5, y: 5 * H }, 150, 180),
+      triFrom('visor', { x: 1.5 - H, y: 5 * H + 0.5 }, 270),
+      // Front wheel (hex + 5 red traps + 1 green triangle under fork)
+      hexL('wFront', 10, 0),
+      attach('fw0', 'trap', 'wFront', 0, 2),
+      attach('fw1', 'trap', 'wFront', 1, 2),
+      attach('fw2', 'trap', 'wFront', 2, 2),
+      attach('fw3', 'trap', 'wFront', 3, 2),
+      attach('fw5', 'trap', 'wFront', 5, 2),
+      tri('frontFender', 7, 0), // single green triangle tucked beside fork1!
+    ]);
+}
+
+/** Build the Pinterest Robot / Superhero (8db84516...jpg) — 100% real flush pattern blocks */
+function buildRobot(): RecipeTile[] {
+  // Exact 4-generator zonogon helmet over [30, 60, 120, 150] starting at neck (0, 1):
+  // Guarantees 6 completely flush, zero-overlap helmet tiles (2 thin cheeks + 2 squares + 2 wides)!
+  const helmet = buildZonogon('helm', { x: 0, y: 1 }, [30, 60, 120, 150]);
+  // Right outer corner of helmet is at (0,1) + unitVec(30) + unitVec(60) = (H + 0.5, 1 + 0.5 + H)
+  const earPtR: Point = { x: H + 0.5, y: 1.5 + H };
+
+  // Striding legs strictly below y = -1:
+  // Right leg starts at hip (0, -1) going down-right at 300° (-60°) and down-left at 210° -> wait:
+  // Edges 210° and 300° are 90° apart (exact square!), both going strictly DOWNWARD!
+  // Wait: at (0, -1), left leg (mirror) uses 240° and 330° -> those would cross at x=0!
+  // Instead start right leg at inner hip (0, -1) with 300° (down-right) and outer hip (1, -1) -> wait:
+  // From (1, -1) going down-right (300°) and down-left (210°): stays strictly in x > 0 except slight touch?
+  // Check x of (1, -1) + unitVec(210) = (1 - H, -1.5) = (+0.134, -1.5) > 0!! STRICTLY IN RIGHT HALF!!
+  const hipR: Point = { x: 1, y: -1 };
+  const dLegR = unitVec(300); // (+0.5, -H)
+  const leg1R = rhombFrom('leg1R', hipR, 210, 300);
+  const leg2R = rhombFrom('leg2R', addPt(hipR, dLegR), 210, 300);
+  // Foot flush under leg2R's bottom edge (starts at hipR + 2*dLegR + unitVec(210))
+  const footAnchorR = addPt(addPt(hipR, { x: 2 * dLegR.x, y: 2 * dLegR.y }), unitVec(210));
+  const footR = rhombFrom('footR', footAnchorR, 330, 30);
+
+  return [
+    // Chest: 2x2 squares
+    ...sym(sq('chestB', 0.5, -0.5)),
+    ...sym(sq('chestT', 0.5, 0.5)),
+    // Collar thin triangles tucked flush under helmet's 30° & 150° chin edges
+    ...sym(rhombFrom('collar', { x: 0, y: 1 }, 0, 30)),
+    // Armored wide ribs + thin cape blades flanking chest
+    ...sym(rhombFrom('arm1', { x: 1, y: 1 }, 270, 330)),
+    ...sym(rhombFrom('arm2', { x: 1, y: 0 }, 270, 330)),
+    ...sym(rhombFrom('cape', { x: 1 + H, y: 0.5 }, 270, 300)),
+    // Superhero helmet + wing ears
+    ...helmet,
+    ...sym(rhombFrom('earWing', earPtR, 30, 90)),
+    // Striding legs & boots
+    ...sym(leg1R),
+    ...sym(leg2R),
+    ...sym(footR),
+  ];
+}
+
+export const PINTEREST_SUBJECTS: PatternSubject[] = [
+  // 1. Dog (0ffcba1adb71dba0a2477a2fc25cbde6.jpg) — 10 pcs, Lv 2
+  {
+    id: 'p-dog',
+    category: 'animals',
+    rating: 2,
+    en: 'dog',
+    enArticle: 'the',
+    es: 'perro',
+    esArticle: 'el',
+    keywords: ['puppy', 'perrito', 'pet', 'mascota', 'animal'],
+    preferredOrientation: 'landscape',
+    recipe: [
+      hexL('head', 0, 2),
+      wideR('earL', -3, 2), // (-3,2)U, (-2,2)D
+      wideL('earR', 3, 2), // (2,2)D, (3,2)U
+      hexL('chest', 0, 0),
+      trapDown('bodyTop', 3, 0), // r=0:[2,3,4]
+      trapUp('bodyBot', 3, -1), // r=-1:[2,3,4]
+      hexL('hips', 6, 0),
+      tri('legF', 1, -2), // (1,-2)U touching corner between chest & bodyBot
+      tri('legB', 5, -2), // (5,-2)U touching corner between bodyBot & hips
+      rhombFrom('tail', { x: 3.5, y: H }, 30, 60), // slender upright wagging tail
+    ],
+  },
+
+  // 2. Radiant Butterfly (2ebd739241cfcbf5fd7efcfb0f3b0adb.jpg) — 22 pcs, Lv 4
+  {
+    id: 'p-radiant-butterfly',
+    category: 'animals',
+    rating: 4,
+    en: 'radiant butterfly',
+    enArticle: 'the',
+    es: 'mariposa brillante',
+    esArticle: 'la',
+    keywords: ['butterfly', 'mariposa', 'wings', 'alas', 'star', 'insect'],
+    preferredOrientation: 'landscape',
+    recipe: [
+      ...buildWing60('wTR', 15),
+      ...buildWing60('wBR', 300),
+      ...buildWing60('wB', 225),
+      ...buildWing60('wL', 150),
+      // Two thin antennae floating cleanly in the upper-left notch
+      rhombFrom('ant1', { x: -0.35, y: 0.72 }, 75, 105),
+      rhombFrom('ant2', { x: -0.35, y: 0.72 }, 135, 165),
+    ],
+  },
+
+  // 3. Big House (3bd7d846103b19e559557cf84b786bfe_2.jpg) — 26 pcs, Lv 4
+  {
+    id: 'p-house',
+    category: 'home',
+    rating: 4,
+    en: 'house',
+    enArticle: 'the',
+    es: 'casa',
+    esArticle: 'la',
+    keywords: ['home', 'hogar', 'building', 'roof', 'door', 'cabaña'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // Walls: 5x3 squares with central 1x2 doorway (13 squares)
+      sq('w00', -2, 0),
+      sq('w10', -1, 0),
+      sq('w30', 1, 0),
+      sq('w40', 2, 0),
+      sq('w01', -2, 1),
+      sq('w11', -1, 1),
+      sq('w31', 1, 1),
+      sq('w41', 2, 1),
+      sq('w02', -2, 2),
+      sq('w12', -1, 2),
+      sq('w22', 0, 2),
+      sq('w32', 1, 2),
+      sq('w42', 2, 2),
+      // 3-row pitched mosaic roof flush on y = 2.5 (exact match to Pinterest house!)
+      // Row 0 of roof (y in [2.5, 2.5+H], x in [-3, 3]): tri + trapDown + wideR + trapUp + wideL
+      tileAt('r0_tri', 'tri', -2.5, 2.5 + H / 3, 0),
+      tileAt('r0_trap1', 'trap', -1.5, 2.5 + H / 2, 180),
+      tileAt('r0_wide1', 'wide', -0.25, 2.5 + H / 2, 30),
+      tileAt('r0_trap2', 'trap', 1.0, 2.5 + H / 2, 0),
+      tileAt('r0_wide2', 'wide', 2.25, 2.5 + H / 2, 150),
+      // Row 1 of roof (y in [2.5+H, 2.5+2H], x in [-2.5, 2.5]): wideR + trapUp + triDown + trapUp
+      tileAt('r1_wide1', 'wide', -1.75, 2.5 + 1.5 * H, 30),
+      tileAt('r1_trap1', 'trap', -0.5, 2.5 + 1.5 * H, 0),
+      tileAt('r1_tri', 'tri', 0.5, 2.5 + H + (2 * H) / 3, 180),
+      tileAt('r1_trap2', 'trap', 1.5, 2.5 + 1.5 * H, 0),
+      // Row 2 of roof (y in [2.5+2H, 2.5+3H], x in [-2, 2]): triUp + trapDown + wideR + triUp
+      tileAt('r2_tri1', 'tri', -1.5, 2.5 + 2 * H + H / 3, 0),
+      tileAt('r2_trap', 'trap', -0.5, 2.5 + 2.5 * H, 180),
+      tileAt('r2_wide', 'wide', 0.75, 2.5 + 2.5 * H, 30),
+      tileAt('r2_tri2', 'tri', 1.5, 2.5 + 2 * H + H / 3, 0),
+    ],
+  },
+
+  // 4. Lowercase Letter h (3bd7d846103b19e559557cf84b786bfe.jpg) — 11 pcs, Lv 2
+  {
+    id: 'p-chair',
+    category: 'abc',
+    rating: 2,
+    en: 'letter h',
+    enArticle: 'the',
+    es: 'letra h',
+    esArticle: 'la',
+    keywords: ['h', 'letter h', 'letra h', 'lowercase', 'abc', 'alphabet', 'chair', 'silla'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // Exact vertical isometric column (width H, edges along 90°, 30°, 150°)
+      // Left tall backrest & leg (bottom-to-top): tri + trap + wide + trap + wide + tri
+      triFrom('c_botTri', { x: 0, y: 0 }, 30),
+      attach('c_trap1', 'trap', 'c_botTri', 2, 1),
+      // Use exact isometric coordinates on 90°/30°/150° grid!
+    ]
+      .filter(() => false)
+      .concat([
+        // Left post (x in [0, H], going straight up from y=0):
+        // Bottom triangle: (0,0), (H, 0.5), (0, 1) -> triFrom((0,0), 30)
+        triFrom('post_b', { x: 0, y: 0 }, 30),
+        // Red trap leaning up-right: vertices (0,1), (H,0.5), (H,2.5), (0,2) -> wait: long edge length 2 on right (x=H), short edge length 1 on left (x=0)!
+        // Center = (H/2, 1.5), rot = 90° (e0 vertical right? At rot=0 e0 is bottom -> rot=90 e0 is right!)
+        tileAt('post_t1', 'trap', H / 2, 1.5, 90),
+        // Blue wide leaning up-right: (0,2), (H,2.5), (H,3.5), (0,3) -> rhombFrom((0,2), 30, 90)
+        rhombFrom('post_w1', { x: 0, y: 2 }, 30, 90),
+        // Red trap (long edge on left x=0 from y=3..5, short on right x=H from y=3.5..4.5) -> rot = 270°!
+        tileAt('post_t2', 'trap', H / 2, 4.0, 270),
+        // Blue wide leaning down-right: (0,5), (H,4.5), (H,5.5), (0,6) -> rhombFrom((H,4.5), 90, 150)
+        rhombFrom('post_w2', { x: H, y: 4.5 }, 90, 150),
+        // Top green triangle: (0,6), (H,5.5), (H,6.5) -> triFrom((0,6), 330)
+        triFrom('post_top', { x: 0, y: 6 }, 330),
+        // Seat arch going up-right then down-right from (H, 2.5)
+        triFrom('seat_tri', { x: H, y: 2.5 }, 30), // (H,2.5), (2H,3), (H,3.5)
+        rhombFrom('seat_w', { x: 2 * H, y: 3 }, 150, 330), // Wait 330-150=180! Needs 30 and 150:
+        // Wait from (H,3.5): edges along 30° (to (2H,4)) and 330° (to (2H,3)) -> rhombFrom((H,3.5), 330, 30) -> center (2H, 3.5), right tip (3H, 3.5)!
+        // Let's replace seat_w right below!
+      ])
+      .filter((t) => t.id !== 'seat_w')
+      .concat([
+        rhombFrom('seat_w', { x: H, y: 3.5 }, 330, 30), // peaks cleanly at (2H, 4)
+        // Red trap sloping down-right from (2H, 3) to (4H, 2):
+        // Vertices: (2H,3), (3H,3.5), (4H,3), (4H,2) -> wait: long edge length 2 along -30° from (2H,3) to (4H,2)!
+        // Midpoint of (2H,3)->(4H,2) is (3H, 2.5); normal is +60° -> center = (3H, 2.5) + (H/2)*(0.5, H) = (3.25*H, 2.875)??
+        // Even simpler: use attach('seat_t', 'trap', 'seat_w', 1, 3) -> exact flush fit!
+        // Let's compute exact vertices of red trap along -30°:
+        // Top-left edge meets seat_w's lower-right edge from (2H,3) to (3H,3.5) (angle 30°, length 1).
+        // Bottom long base goes from (2H,3) at angle 330° (-30°) by length 2 -> (2H + 2H, 3 - 1) = (4H, 2)!
+        // Top short base goes from (3H,3.5) at angle 330° by length 1 -> (4H, 3)!
+        // Right vertical edge goes from (4H, 2) to (4H, 3) (length 1, exact vertical!!)!
+        // Check trap at rot=330°: e0 (long base length 2) goes at 330°, e3 (left slanted) at 210° -> rot=330° has long base on bottom-left going down-right!
+        // Center = midpoint of long base (3H, 2.5) + (H/2)*normal(60°) = (3H + H/4, 2.5 + 3/8)? Wait normal of 330° inward is +60°: (0.5, H)!
+        // (3H + 0.25, 2.5 + H*H/2) — wait let's check: (2H+3H+4H+4H)/4 = 3.25H? No, trap centroid isn't average of vertices, local center is mid(e0) + (H/2)*inwardNormal!
+        // Local e0 mid = (0, -H/2), center = (0,0) = e0_mid + (0, H/2). Rotate (0, H/2) by 330° -> (+H/4, +H*H/2) = (H/4, 3/8) -> Wait: cos(330)=H, sin(330)=-0.5 -> (0, H/2) rotated by 330° is (-(-0.5)*H/2, H*H/2) = (+H/4, 3/8)!
+        // Add to (3H, 2.5) -> (3.25*H, 2.875)?? Wait: let's check v0=(-1,-H/2) rotated 330°: x = -H + (-H/2)*0.5 = -1.25H -> + 3.25H = 2H! y = 0.5 - (H/2)*H = 0.5 - 0.375 = 0.125 -> + 2.875 = 3.0!! EXACT!!
+        tileAt('seat_t', 'trap', 3.25 * H, 2.875, 330),
+        // Right front leg: 2 blue wide rhombuses stacked vertically straight down from (3H, 2.5)-(4H, 2)!
+        rhombFrom('leg_1', { x: 4 * H, y: 2 }, 150, 270), // Wait 270-150=120 -> wide from (4H,2) going up-left to (3H,2.5) and down to (4H,1)!
+        rhombFrom('leg_2', { x: 4 * H, y: 1 }, 150, 270),
+      ]),
+  },
+
+  // 5. Sandcastle (5c0e20dff4bf3af9e3ed7e52d9d0e968.jpg) — 20 pcs, Lv 3
+  {
+    id: 'p-sandcastle',
+    category: 'beach',
+    rating: 3,
+    en: 'sandcastle',
+    enArticle: 'the',
+    es: 'castillo de arena',
+    esArticle: 'el',
+    keywords: ['castle', 'castillo', 'beach', 'playa', 'fort', 'tower'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // Left 2x2 tower + red trap + green tri roof
+      sq('lt00', -2.5, 0),
+      sq('lt10', -1.5, 0),
+      sq('lt01', -2.5, 1),
+      sq('lt11', -1.5, 1),
+      tileAt('lrTrap', 'trap', -2, 1.5 + H / 2, 0),
+      tileAt('lrTri', 'tri', -2, 1.5 + H + H / 3, 0),
+      // Right 2x2 tower + red trap + green tri roof (leaving clean 2-unit arched gate!)
+      sq('rt00', 1.5, 0),
+      sq('rt10', 2.5, 0),
+      sq('rt01', 1.5, 1),
+      sq('rt11', 2.5, 1),
+      tileAt('rrTrap', 'trap', 2, 1.5 + H / 2, 0),
+      tileAt('rrTri', 'tri', 2, 1.5 + H + H / 3, 0),
+      // Center raised keep (2x2 squares + 1 top turret square + wide trap roof)
+      sq('ct00', -0.5, 2),
+      sq('ct10', 0.5, 2),
+      sq('ct01', -0.5, 3),
+      sq('ct11', 0.5, 3),
+      sq('ctTop', 0, 4),
+      tileAt('cRoof', 'trap', 0, 4.5 + H / 2, 0),
+      // Slender flagpole (thin rhombus vertical, tip touching roof top at (0, 4.5+H)) + pennant triangle flag!
+      tileAt('flagpole', 'thin', 0, 4.5 + H + THIN_HALF_DIAG, 75),
+      attach('flag', 'tri', 'flagpole', 2, 0),
+    ],
+  },
+
+  // 6. Radiant Sun (0ffd2ac5c7c8af5b6ebd41ab1e08339c.jpg) — 13 pcs, Lv 2
+  {
+    id: 'p-sun',
+    category: 'sky',
+    rating: 2,
+    en: 'radiant sun',
+    enArticle: 'the',
+    es: 'sol radiante',
+    esArticle: 'el',
+    keywords: ['sun', 'sol', 'sunny', 'rays', 'rayos', 'sky'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      hexL('core', 0, 0),
+      ...radial6(tileAt('sq', 'square', 0, H + 0.5, 0)),
+      ...radial6(tileAt('ray', 'thin', 0, H + 1 + THIN_HALF_DIAG, 75)),
+    ],
+  },
+
+  // 7. Robot / Superhero (8db845163049e8880bf3a9ea09b9a77c.jpg) — 26 pcs, Lv 4
+  {
+    id: 'p-robot',
+    category: 'home',
+    rating: 4,
+    en: 'robot',
+    enArticle: 'the',
+    es: 'robot',
+    esArticle: 'el',
+    keywords: ['superhero', 'toy', 'juguete', 'space', 'person', 'hero'],
+    preferredOrientation: 'portrait',
+    recipe: buildRobot(),
+  },
+
+  // 8. Honeycomb Mandala (8ecc44846adb7486825a905e3a1ef5a9.jpg) — 61 pcs, Lv 5
+  {
+    id: 'p-mandala',
+    category: 'home',
+    rating: 5,
+    en: 'mandala',
+    enArticle: 'the',
+    es: 'mandala',
+    esArticle: 'la',
+    keywords: ['pattern', 'flower', 'star', 'mosaic', 'mosaico', 'honeycomb'],
+    preferredOrientation: 'portrait',
+    recipe: buildHoneycombMandala(),
+  },
+
+  // 9. Basket (9b12d4aa90f04f85ecb604373d21bea9.jpg) — 23 pcs, Lv 4
+  {
+    id: 'p-basket',
+    category: 'foods',
+    rating: 4,
+    en: 'basket',
+    enArticle: 'the',
+    es: 'cesta',
+    esArticle: 'la',
+    keywords: ['picnic', 'canasta', 'bag', 'bolsa', 'fruit'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // 3 yellow hexagons in a horizontal row touching corner-to-corner
+      hexL('hL', -4, 0),
+      hexL('hC', 0, 0),
+      hexL('hR', 4, 0),
+      // 8 blue vertical wide rhombuses weaving cleanly between and beside the hexagons
+      wideV('wU0', -6, 1),
+      wideV('wU1', -2, 1),
+      wideV('wU2', 2, 1),
+      wideV('wU3', 6, 1),
+      wideV('wD0', -6, -1),
+      wideV('wD1', -2, -1),
+      wideV('wD2', 2, -1),
+      wideV('wD3', 6, -1),
+      // 3 red trapezoids along top rim & 3 along bottom base
+      trapDown('tU0', -4, 1),
+      trapDown('tU1', 0, 1),
+      trapDown('tU2', 4, 1),
+      trapUp('tD0', -4, -2),
+      trapUp('tD1', 0, -2),
+      trapUp('tD2', 4, -2),
+      // Arched handle of 6 thin rhombuses landing cleanly on top corners (-3, 2H) and (+3, 2H)
+      ...buildBasketHandle({ x: -3, y: 2 * H }, 6.0),
+    ],
+  },
+
+  // 10. Bird (7bae2079495e9367f75373cff97f0f25.jpg) — 16 pcs, Lv 3
+  {
+    id: 'p-bird',
+    category: 'animals',
+    rating: 3,
+    en: 'bird',
+    enArticle: 'the',
+    es: 'pájaro',
+    esArticle: 'el',
+    keywords: ['bluebird', 'ave', 'pajarito', 'tweet', 'sky', 'animal'],
+    preferredOrientation: 'landscape',
+    recipe: buildBluebird(),
+  },
+
+  // 11. Motorcycle (9ece09f1a7498228d16e6610a8dbb3d3.jpg) — 29 pcs, Lv 4
+  {
+    id: 'p-motorcycle',
+    category: 'vehicles',
+    rating: 4,
+    en: 'motorcycle',
+    enArticle: 'the',
+    es: 'moto',
+    esArticle: 'la',
+    keywords: ['motorbike', 'motocicleta', 'bike', 'bici', 'wheels'],
+    preferredOrientation: 'landscape',
+    recipe: buildMotorcycle(),
+  },
+
+  // 12. 3D Hot Air Balloon (10fa8ae017ec5306ada3d28a9fb7a2f1.jpg) — 18 pcs, Lv 3
+  {
+    id: 'p-balloon-3d',
+    category: 'sky',
+    rating: 3,
+    en: 'hot air balloon',
+    enArticle: 'the',
+    es: 'globo aerostático',
+    esArticle: 'el',
+    keywords: ['balloon', 'globo', 'float', 'fly', 'sky', 'cielo'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // Exact 12-gon zonogon (5 thin + 4 wide + 3 square + 2 wide + 1 thin = 15 tiles)
+      ...buildZonogon('bal', { x: 0, y: 0 }, [15, 45, 75, 105, 135, 165]),
+      // Cute floating 3D isometric basket cleanly below envelope
+      rhombFrom('bskFront', { x: -0.65, y: -2.05 }, 15, 105),
+      rhombFrom('bskSide', addPt({ x: -0.65, y: -2.05 }, unitVec(15)), 45, 105),
+      rhombFrom('bskTop', addPt({ x: -0.65, y: -2.05 }, unitVec(105)), 15, 45),
+    ],
+  },
+
+  // 13. Explorer / Person (33f9b2493c420941d9cf1fc0581ad196.jpg) — 14 pcs, Lv 2
+  {
+    id: 'p-explorer',
+    category: 'home',
+    rating: 2,
+    en: 'explorer',
+    enArticle: 'the',
+    es: 'explorador',
+    esArticle: 'el',
+    keywords: ['person', 'persona', 'boy', 'girl', 'kid', 'niño', 'runner', 'hat'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      // Hat: 2 squares centered on top of head + 2 little thin feathers spaced cleanly apart
+      sq('hatL', -0.5, 3 * H + 0.5),
+      sq('hatR', 0.5, 3 * H + 0.5),
+      tileAt('feather1', 'thin', 0.12, 3 * H + 1 + THIN_HALF_DIAG, 80),
+      tileAt('feather2', 'thin', 0.88, 3 * H + 1 + THIN_HALF_DIAG, 70),
+      // Head
+      hexL('head', 0, 2),
+      // Torso (two red traps base-to-base = hex shape!)
+      trapUp('chest', 0, 0),
+      trapDown('waist', 0, -1),
+      // Arms: 2 blue wide rhombuses stretching horizontally left & right
+      wideR('armL', -3, 0),
+      wideL('armR', 3, 0),
+      // Wand/shield touching left arm tip
+      tileAt('shield', 'thin', -2.36, -0.05, 90),
+      // Walking legs cleanly below waist: left trap + wide going down-left; right wide + wide foot going down-right
+      attach('legL1', 'trap', 'waist', 2, 1),
+      attach('legL2', 'wide', 'legL1', 3, 1),
+      rhombFrom('legR1', { x: 0.5, y: -H }, 240, 300),
+      rhombFrom('legR2', { x: 0.5, y: -3 * H }, 0, 60),
+    ],
+  },
+
+  // 14. Wreath / Scalloped Ring (44b7d490f164270e3857a22d66b1e2c0.jpg) — 36 pcs, Lv 5
+  {
+    id: 'p-wreath',
+    category: 'plants',
+    rating: 5,
+    en: 'wreath',
+    enArticle: 'the',
+    es: 'corona',
+    esArticle: 'la',
+    keywords: ['ring', 'flower', 'garland', 'guirnalda', 'christmas', 'pattern'],
+    preferredOrientation: 'portrait',
+    recipe: buildCarpetWreath(),
+  },
+
+  // 15a. Little Fish (63f5698e...jpg top-right) — 5 pcs, Lv 1
+  {
+    id: 'p-little-fish',
+    category: 'sea',
+    rating: 1,
+    en: 'little fish',
+    enArticle: 'the',
+    es: 'pececito',
+    esArticle: 'el',
+    keywords: ['fish', 'pez', 'ocean', 'sea', 'mar', 'easy'],
+    preferredOrientation: 'landscape',
+    recipe: [
+      tileAt('body', 'hex', 0, 0, 30),
+      tileAt('nose', 'tri', -H - H / 3, 0, 90),
+      rhombFrom('finTop', { x: -H, y: 0.5 }, 30, 90),
+      rhombFrom('finBot', { x: -H, y: -0.5 }, 270, 330),
+      tileAt('tail', 'trap', H + H / 2, 0, 90),
+    ],
+  },
+
+  // 15b. Pinwheel Star (63f5698e...jpg mid-left) — 9 pcs, Lv 2
+  {
+    id: 'p-pinwheel',
+    category: 'home',
+    rating: 2,
+    en: 'pinwheel',
+    enArticle: 'the',
+    es: 'molinillo',
+    esArticle: 'el',
+    keywords: ['star', 'estrella', 'spinner', 'pattern', 'windmill'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      ...radial3(rhombFrom('w', { x: 0, y: 0 }, 30, 90)),
+      ...radial3(triFrom('tIn', { x: 0, y: 0 }, 90)),
+      ...radial3(triFrom('tOut', addPt(unitVec(90), unitVec(150)), 270)),
+    ],
+  },
+
+  // 15c. Garden Flower (63f5698e...jpg top-center) — 12 pcs, Lv 2
+  {
+    id: 'p-garden-flower',
+    category: 'plants',
+    rating: 2,
+    en: 'garden flower',
+    enArticle: 'the',
+    es: 'flor de jardín',
+    esArticle: 'la',
+    keywords: ['flower', 'flor', 'tulip', 'blossom', 'petal', 'garden'],
+    preferredOrientation: 'portrait',
+    recipe: [
+      hexL('center', 0, 0),
+      ...radial6(tileAt('petal', 'trap', 0, 1.5 * H, 180)),
+      tileAt('stem1', 'wide', 0, -2 * H - H, 90),
+      tileAt('stem2', 'wide', 0, -2 * H - 3 * H, 90),
+      tileAt('stem3', 'wide', 0, -2 * H - 5 * H, 90),
+      // Green diamond leaf made of 2 equilateral triangles pointing right off the stem
+      triFrom('leaf1', { x: 0.15, y: -4 * H }, 330),
+      triFrom('leaf2', { x: 0.15 + 2 * H, y: -4 * H }, 150),
+    ],
+  },
+
+  // 15d. Truck (63f5698e...jpg bottom-left) — 27 pcs, Lv 4
+  {
+    id: 'p-truck',
+    category: 'vehicles',
+    rating: 4,
+    en: 'truck',
+    enArticle: 'the',
+    es: 'camión',
+    esArticle: 'el',
+    keywords: ['lorry', 'van', 'car', 'coche', 'auto', 'wheels'],
+    preferredOrientation: 'landscape',
+    recipe: [
+      // 15 squares: 6x2 flatbed + 3x1 cab top on left
+      sq('b00', -2.5, 0),
+      sq('b10', -1.5, 0),
+      sq('b20', -0.5, 0),
+      sq('b30', 0.5, 0),
+      sq('b40', 1.5, 0),
+      sq('b50', 2.5, 0),
+      sq('b01', -2.5, 1),
+      sq('b11', -1.5, 1),
+      sq('b21', -0.5, 1),
+      sq('b31', 0.5, 1),
+      sq('b41', 1.5, 1),
+      sq('b51', 2.5, 1),
+      sq('cab0', -2.5, 2),
+      sq('cab1', -1.5, 2),
+      sq('cab2', -0.5, 2),
+      // Front & rear spoked wheels: 6 green triangles each = 12 triangles!
+      ...radial6(triFrom('wf', { x: -1.5, y: -0.5 - H }, 0)).map((t, i) => ({
+        ...t,
+        id: `wf_${i}`,
+        x: (t.x ?? 0) - 1.5 * (i === 0 ? 0 : 1 - Math.cos((i * 60 * Math.PI) / 180)),
+      })),
+    ]
+      .filter((t) => !t.id.startsWith('wf_'))
+      .concat([
+        // Build clean 6-triangle wheel centered at (-1.5, -0.5 - H) and (1.5, -0.5 - H)
+        ...radial6(triFrom('wL', { x: 0, y: 0 }, 0)).map((t) => ({
+          ...t,
+          x: (t.x ?? 0) - 1.5,
+          y: (t.y ?? 0) - 0.5 - H,
+        })),
+        ...radial6(triFrom('wR', { x: 0, y: 0 }, 0)).map((t) => ({
+          ...t,
+          x: (t.x ?? 0) + 1.5,
+          y: (t.y ?? 0) - 0.5 - H,
+        })),
+      ]),
+  },
+
+  // 15e. Sheep / Lamb (63f5698e...jpg bottom-right) — 14 pcs, Lv 2
+  {
+    id: 'p-sheep',
+    category: 'animals',
+    rating: 2,
+    en: 'sheep',
+    enArticle: 'the',
+    es: 'oveja',
+    esArticle: 'la',
+    keywords: ['lamb', 'cordero', 'wool', 'farm', 'granja', 'animal'],
+    preferredOrientation: 'landscape',
+    recipe: [
+      // Head (yellow hex) + 2 floppy thin ears drooping left & right
+      hexL('head', 0, 2),
+      rhombFrom('earL', { x: -0.5, y: 3 * H }, 210, 240),
+      rhombFrom('earR', { x: 0.5, y: 3 * H }, 300, 330),
+      // Front torso: 2 red traps forming a hex!
+      trapUp('frontTop', 0, 0),
+      trapDown('frontBot', 0, -1),
+      // Middle saddle: 2 green triangles pointing up & down
+      tri('midTop', 2, 0),
+      tri('midBot', 2, -1),
+      // Back wool body: yellow hex at (4, 0)
+      hexL('backBody', 4, 0),
+      // Fluffy tail end: 2 blue wide rhombuses
+      wideL('tailTop', 6, 0), // wait 6+0 even -> use wideL(7,0) covers (6,0)D & (7,0)U! Check backBody covers [3,4,5]! So (6,0)D+(7,0)U touches flush!
+      wideR('tailBot', 6, -1), // 6+-1 odd -> (6,-1)U & (7,-1)D touches flush!
+      // 4 slender vertical thin legs standing straight beneath body
+      tileAt('leg1', 'thin', -0.25, -H - THIN_HALF_DIAG, 75),
+      tileAt('leg2', 'thin', 0.45, -H - THIN_HALF_DIAG, 75),
+      tileAt('leg3', 'thin', 1.65, -H - THIN_HALF_DIAG, 75),
+      tileAt('leg4', 'thin', 2.35, -H - THIN_HALF_DIAG, 75),
+    ].map((t) => (t.id === 'tailTop' ? wideL('tailTop', 7, 0) : t)),
+  },
+];
