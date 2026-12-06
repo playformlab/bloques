@@ -1478,6 +1478,12 @@
    Responsive Breakpoints for All 3 UIs
    ========================================================================= */
 
+@media (max-width: 1280px) {
+  .brand-sub {
+    display: none;
+  }
+}
+
 @media (max-width: 1160px) {
   .workshop-breadcrumb {
     display: none;

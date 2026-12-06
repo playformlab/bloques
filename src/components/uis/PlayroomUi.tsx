@@ -103,7 +103,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
             </div>
             <div className="brand-copy">
               <h1 className="brand-title">Bloques</h1>
-              <span className="playroom-badge">Playroom</span>
+              <span className="brand-sub">Pattern Block Studio</span>
             </div>
           </div>
           <UiSwitcher uiMode={s.uiMode} onChangeUiMode={s.onChangeUiMode} />
