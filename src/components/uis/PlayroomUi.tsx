@@ -22,7 +22,6 @@ import {
   RotateCw,
   Search,
   Sparkles,
-  Star,
   Tag,
   Trash2,
   Type,
@@ -39,12 +38,12 @@ import { SheetPreview } from '../SheetPreview';
 import { UiSwitcher } from '../UiSwitcher';
 
 const PLAYROOM_LEVELS: Array<{ id: ComplexityFilter; label: string; short: string }> = [
-  { id: 'all', label: 'All levels', short: 'All' },
-  { id: 1, label: 'Very easy', short: '★1 Easy' },
-  { id: 2, label: 'Easy', short: '★2 Simple' },
-  { id: 3, label: 'Medium', short: '★3 Medium' },
-  { id: 4, label: 'Tricky', short: '★4 Tricky' },
-  { id: 5, label: 'Big build', short: '★5 Big' },
+  { id: 'all', label: 'All block sizes', short: 'All' },
+  { id: 1, label: 'Very easy (few blocks)', short: 'Very easy' },
+  { id: 2, label: 'Easy', short: 'Easy' },
+  { id: 3, label: 'Medium', short: 'Medium' },
+  { id: 4, label: 'Tricky', short: 'Tricky' },
+  { id: 5, label: 'Big build (many blocks)', short: 'Big build' },
 ];
 
 function formatTitle(text: string): string {
@@ -201,8 +200,8 @@ export function PlayroomUi({ s }: { s: StudioController }) {
               </form>
               {s.aiError && <p className="inline-error">{s.aiError}</p>}
 
-              {/* Playful Star Level Pills */}
-              <div className="playroom-levels" role="group" aria-label="Pick difficulty level">
+              {/* Clear Difficulty Level Pills */}
+              <div className="playroom-levels" role="group" aria-label="Filter by build difficulty">
                 {PLAYROOM_LEVELS.map((lv) => {
                   const active = s.difficultyFilter === lv.id;
                   return (
@@ -233,7 +232,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                 </button>
               </div>
 
-              {/* Theme Shelf */}
+              {/* Theme Shelf (English only) */}
               <div className="playroom-themes" role="tablist" aria-label="Themes">
                 {CATEGORIES.map((cat) => {
                   const active = s.activeCategory === cat.id;
@@ -248,21 +247,19 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                       onClick={() => s.onCategoryChange(cat.id)}
                     >
                       <span>{cat.en}</span>
-                      <span className="playroom-theme-es">{cat.es}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Big Picture-Book Cards */}
+            {/* Clean Horizontal Illustration Cards */}
             <div className="playroom-cards-scroll">
               <div className="playroom-cards-grid">
                 {s.filteredSubjects.map((subject) => {
                   const active = s.design.id === subject.id;
                   const cardFav = s.favouritesSet.has(subject.id);
                   const labelEn = formatTitle(subject.en);
-                  const labelEs = formatTitle(subject.es);
                   return (
                     <div key={subject.id} className="playroom-card-wrap">
                       <button
@@ -270,20 +267,12 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                         type="button"
                         className={`playroom-card ${active ? 'is-active' : ''}`}
                         onClick={() => s.onSelectSubject(subject)}
+                        title={`${labelEn} / ${subject.es}`}
                       >
-                        <div className="playroom-card-top">
-                          <span className="playroom-star-pill">
-                            <Star size={11} fill="currentColor" strokeWidth={0} />
-                            <span>{subject.rating}</span>
-                          </span>
-                        </div>
                         <div className="playroom-card-art">
-                          <MiniThumb subject={subject} palette={s.palette} size={92} />
+                          <MiniThumb subject={subject} palette={s.palette} size={62} />
                         </div>
-                        <div className="playroom-card-words">
-                          <span className="playroom-word-en">{labelEn}</span>
-                          <span className="playroom-word-es">{labelEs}</span>
-                        </div>
+                        <span className="playroom-word-en">{labelEn}</span>
                       </button>
                       <button
                         id={`fav-card-${subject.id}`}
@@ -475,7 +464,7 @@ export function PlayroomUi({ s }: { s: StudioController }) {
                     onClick={s.onToggleEditingCategories}
                   >
                     <Tag size={13} />
-                    <span>Themes &amp; Stars</span>
+                    <span>Themes &amp; Difficulty</span>
                   </button>
                 )}
                 {canSaveMeta && (

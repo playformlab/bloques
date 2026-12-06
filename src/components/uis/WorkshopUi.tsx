@@ -21,7 +21,6 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Trash2,
   Undo2,
   X,
@@ -127,7 +126,7 @@ export function WorkshopUi({ s }: { s: StudioController }) {
             {formatTitle(s.design.en)} <span className="crumb-sep">/</span> {s.design.es}
           </span>
           <span className="workshop-crumb-spec mono">
-            ★{s.design.complexity} · {s.design.tiles.length} pcs · {s.layout.scalePercent}% (
+            {s.design.tiles.length} pcs · {s.layout.scalePercent}% (
             {s.layout.unitMm.toFixed(1)}mm)
           </span>
         </div>
@@ -306,12 +305,7 @@ export function WorkshopUi({ s }: { s: StudioController }) {
                     title={`${labelEn} / ${subject.es}`}
                   >
                     <MiniThumb subject={subject} palette={s.palette} size={46} />
-                    <div className="workshop-item-meta">
-                      <span className="workshop-item-en">{labelEn}</span>
-                      <span className="workshop-item-sub">
-                        {subject.es} · ★{subject.rating}
-                      </span>
-                    </div>
+                    <span className="workshop-item-en">{labelEn}</span>
                   </button>
                 );
               })}
@@ -658,7 +652,7 @@ export function WorkshopUi({ s }: { s: StudioController }) {
             </div>
 
             <div className="inspector-subrow">
-              <span className="inspector-sublabel">Rating</span>
+              <span className="inspector-sublabel">Difficulty</span>
               <div className="rating-editor-group">
                 {([1, 2, 3, 4, 5] as ComplexityLevel[]).map((lv) => (
                   <button
@@ -667,8 +661,8 @@ export function WorkshopUi({ s }: { s: StudioController }) {
                     type="button"
                     className={`rating-chip ${s.design.complexity === lv ? 'is-active' : ''}`}
                     onClick={() => s.onUpdateRating(lv)}
+                    title={`Difficulty level ${lv} of 5`}
                   >
-                    <Star size={9} fill="currentColor" strokeWidth={0} />
                     <span>{lv}</span>
                   </button>
                 ))}

@@ -114,34 +114,34 @@ export function buildVectorPdfBytes(
   // White page background
   cmds.push(`1 1 1 rg 0 0 ${pw.toFixed(3)} ${ph.toFixed(3)} re f`);
 
-  // --- Header: Bilingual English + Spanish Typography ---
-  const enSizePt = settings.orientation === 'portrait' ? 30 : 26;
-  const esSizePt = settings.orientation === 'portrait' ? 23 : 20;
+  // --- Header: Clean Single-Row Bilingual Typography (no divider line) ---
+  const combinedLen = layout.enLabel.length + layout.esLabel.length + 3;
+  const basePt = settings.orientation === 'portrait' ? 27 : 26;
+  const enSizePt = combinedLen > 32 ? Math.max(19, basePt * (32 / combinedLen)) : basePt;
+  const esSizePt = enSizePt * 0.84;
+  const headerBaselineMm = layout.headerTopMm + 11.5;
 
+  const hasEs = Boolean(layout.esLabel && layout.esLabel !== layout.enLabel);
+  const sepText = '  ·  ';
   const enW = estimateTextWidthPt(layout.enLabel, enSizePt, true);
-  const esW = estimateTextWidthPt(layout.esLabel, esSizePt, false);
-
-  const enBaselineMm = layout.headerTopMm + 11;
-  const esBaselineMm = enBaselineMm + (settings.orientation === 'portrait' ? 12 : 10.5);
-
-  // Subtle top rule below header
-  const dividerY = layout.headerTopMm + layout.headerHeightMm - 3;
+  const sepW = hasEs ? estimateTextWidthPt(sepText, esSizePt, false) : 0;
+  const esW = hasEs ? estimateTextWidthPt(layout.esLabel, esSizePt, false) : 0;
+  const totalHeaderW = enW + sepW + esW;
+  const startHeaderX = pw / 2 - totalHeaderW / 2;
 
   // English primary word (deep charcoal)
   cmds.push('0.118 0.114 0.106 rg');
   cmds.push(
-    `BT /F2 ${enSizePt} Tf ${(pw / 2 - enW / 2).toFixed(2)} ${py(enBaselineMm)} Td ${pdfEncodeText(layout.enLabel)} Tj ET`
+    `BT /F2 ${enSizePt.toFixed(1)} Tf ${startHeaderX.toFixed(2)} ${py(headerBaselineMm)} Td ${pdfEncodeText(layout.enLabel)} Tj ET`
   );
 
-  // Spanish secondary word (warm slate charcoal)
-  cmds.push('0.35 0.33 0.30 rg');
-  cmds.push(
-    `BT /F1 ${esSizePt} Tf ${(pw / 2 - esW / 2).toFixed(2)} ${py(esBaselineMm)} Td ${pdfEncodeText(layout.esLabel)} Tj ET`
-  );
-
-  // Subtle hairline rule separating title from pattern area
-  cmds.push('0.88 0.86 0.82 RG 0.6 w');
-  cmds.push(`${px(layout.marginMm + 18)} ${py(dividerY)} m ${px(layout.pageWidthMm - layout.marginMm - 18)} ${py(dividerY)} l S`);
+  // Spanish secondary word on same row (warm slate charcoal)
+  if (hasEs) {
+    cmds.push('0.43 0.41 0.37 rg');
+    cmds.push(
+      `BT /F1 ${esSizePt.toFixed(1)} Tf ${(startHeaderX + enW).toFixed(2)} ${py(headerBaselineMm)} Td ${pdfEncodeText(sepText + layout.esLabel)} Tj ET`
+    );
+  }
 
   // --- Center Illustration: Exact Vector Pattern Blocks ---
   const mapVert = (vx: number, vy: number): [string, string] => {
@@ -186,7 +186,7 @@ export function buildVectorPdfBytes(
   }
 
   // --- Footer: Piece Count Strip + Optional 1:1 Calibration Ruler ---
-  const footerBaseY = layout.pageHeightMm - layout.marginMm - 6;
+  const footerBaseY = layout.pageHeightMm - layout.marginMm - 5;
 
   if (settings.showPieceCounts) {
     const counts = countShapes(design.tiles);
@@ -195,10 +195,6 @@ export function buildVectorPdfBytes(
     const totalStripMm = usedShapes.length * itemSpacingMm - 5;
     const startX = (layout.pageWidthMm - totalStripMm) / 2;
     const iconScaleMm = 4.2;
-
-    // Subtle divider above footer
-    cmds.push('0.90 0.88 0.84 RG 0.5 w');
-    cmds.push(`${px(layout.marginMm + 18)} ${py(footerBaseY - 9)} m ${px(layout.pageWidthMm - layout.marginMm - 18)} ${py(footerBaseY - 9)} l S`);
 
     usedShapes.forEach((shape, idx) => {
       const cxMm = startX + idx * itemSpacingMm + 4.5;
@@ -240,30 +236,6 @@ export function buildVectorPdfBytes(
     cmds.push('0.45 0.43 0.40 rg');
     cmds.push(`BT /F1 7.5 Tf ${px(rLeftMm)} ${py(rYMm - 3)} Td ${pdfEncodeText(label)} Tj ET`);
   }
-
-  // Crisp 5-star difficulty rating + piece count bottom-left
-  for (let idx = 0; idx < 5; idx++) {
-    const scx = layout.marginMm + 1.4 + idx * 3.4;
-    const scy = layout.pageHeightMm - 7.5;
-    const filled = idx < design.complexity;
-    let starPath = '';
-    for (let k = 0; k < 10; k++) {
-      const r = k % 2 === 0 ? 1.35 : 0.56;
-      const a = (-90 + k * 36) * (Math.PI / 180);
-      const sx = px(scx + r * Math.cos(a));
-      const sy = py(scy + r * Math.sin(a));
-      starPath += `${sx} ${sy} ${k === 0 ? 'm' : 'l'} `;
-    }
-    cmds.push('0.48 0.46 0.42 RG 0.55 w');
-    if (filled) {
-      cmds.push(`0.29 0.27 0.25 rg ${starPath}h B`);
-    } else {
-      cmds.push(`${starPath}h S`);
-    }
-  }
-  const stampText = `· ${design.tiles.length} pcs`;
-  cmds.push('0.50 0.48 0.44 rg');
-  cmds.push(`BT /F1 8 Tf ${px(layout.marginMm + 19.2)} ${py(layout.pageHeightMm - 6.5)} Td ${pdfEncodeText(stampText)} Tj ET`);
 
   const contentStream = cmds.join('\n');
   const streamBytes = new TextEncoder().encode(contentStream);
@@ -339,31 +311,34 @@ export async function downloadPng(
   const fontFamily =
     '"Fredoka", "Nunito", "SF Pro Rounded", "Arial Rounded MT Bold", "Quicksand", ui-rounded, system-ui, sans-serif';
 
-  // --- Bilingual Title ---
-  const enPx = (settings.orientation === 'portrait' ? 11.2 : 9.8) * pxPerMm;
-  const esPx = (settings.orientation === 'portrait' ? 8.2 : 7.4) * pxPerMm;
-  const enBaseY = y(layout.headerTopMm + 11.5);
-  const esBaseY = y(layout.headerTopMm + (settings.orientation === 'portrait' ? 23.5 : 21.5));
+  // --- Bilingual Title (Single clean row, no divider line) ---
+  const combinedLen = layout.enLabel.length + layout.esLabel.length + 3;
+  const baseMm = settings.orientation === 'portrait' ? 9.6 : 9.4;
+  const enMm = combinedLen > 32 ? Math.max(6.8, baseMm * (32 / combinedLen)) : baseMm;
+  const enPx = enMm * pxPerMm;
+  const esPx = enPx * 0.84;
+  const headerBaseY = y(layout.headerTopMm + 11.5);
+  const hasEs = Boolean(layout.esLabel && layout.esLabel !== layout.enLabel);
+  const sepText = '  ·  ';
 
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
+  ctx.font = `700 ${enPx.toFixed(1)}px ${fontFamily}`;
+  const enW = ctx.measureText(layout.enLabel).width;
+  ctx.font = `600 ${esPx.toFixed(1)}px ${fontFamily}`;
+  const esFull = hasEs ? sepText + layout.esLabel : '';
+  const esW = hasEs ? ctx.measureText(esFull).width : 0;
+  const startX = (canvas.width - (enW + esW)) / 2;
 
   ctx.fillStyle = '#1E1D1B';
   ctx.font = `700 ${enPx.toFixed(1)}px ${fontFamily}`;
-  ctx.fillText(layout.enLabel, canvas.width / 2, enBaseY);
+  ctx.fillText(layout.enLabel, startX, headerBaseY);
 
-  ctx.fillStyle = '#5C574F';
-  ctx.font = `600 ${esPx.toFixed(1)}px ${fontFamily}`;
-  ctx.fillText(layout.esLabel, canvas.width / 2, esBaseY);
-
-  // Subtle top rule
-  const dividerY = y(layout.headerTopMm + layout.headerHeightMm - 3);
-  ctx.strokeStyle = '#E5E0D6';
-  ctx.lineWidth = Math.max(2, 0.25 * pxPerMm);
-  ctx.beginPath();
-  ctx.moveTo(x(layout.marginMm + 18), dividerY);
-  ctx.lineTo(x(layout.pageWidthMm - layout.marginMm - 18), dividerY);
-  ctx.stroke();
+  if (hasEs) {
+    ctx.fillStyle = '#6E685E';
+    ctx.font = `600 ${esPx.toFixed(1)}px ${fontFamily}`;
+    ctx.fillText(esFull, startX + enW, headerBaseY);
+  }
 
   // --- Pattern Blocks ---
   const traceTile = (verts: Array<{ x: number; y: number }>) => {
@@ -410,7 +385,7 @@ export async function downloadPng(
   }
 
   // --- Footer Piece-Count Strip ---
-  const footerBaseY = layout.pageHeightMm - layout.marginMm - 6;
+  const footerBaseY = layout.pageHeightMm - layout.marginMm - 5;
   if (settings.showPieceCounts) {
     const counts = countShapes(design.tiles);
     const usedShapes = SHAPE_ORDER.filter((s) => counts[s] > 0);
@@ -418,13 +393,6 @@ export async function downloadPng(
     const totalStripMm = usedShapes.length * itemSpacingMm - 5;
     const startX = (layout.pageWidthMm - totalStripMm) / 2;
     const iconScaleMm = 4.2;
-
-    ctx.strokeStyle = '#EAE5DC';
-    ctx.lineWidth = 0.22 * pxPerMm;
-    ctx.beginPath();
-    ctx.moveTo(x(layout.marginMm + 18), y(footerBaseY - 9));
-    ctx.lineTo(x(layout.pageWidthMm - layout.marginMm - 18), y(footerBaseY - 9));
-    ctx.stroke();
 
     usedShapes.forEach((shape, idx) => {
       const cxMm = startX + idx * itemSpacingMm + 4.5;
@@ -476,39 +444,6 @@ export async function downloadPng(
     ctx.font = `600 ${(2.6 * pxPerMm).toFixed(1)}px ${fontFamily}`;
     ctx.fillText(`1:1 (${settings.tileEdgeMm} mm)`, x(rRightMm), y(rYMm - 2.3));
   }
-
-  // Crisp 5-star difficulty rating + piece count bottom-left
-  for (let idx = 0; idx < 5; idx++) {
-    const scx = x(layout.marginMm + 1.4 + idx * 3.4);
-    const scy = y(layout.pageHeightMm - 7.5);
-    const filled = idx < design.complexity;
-    ctx.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const r = (k % 2 === 0 ? 1.35 : 0.56) * pxPerMm;
-      const a = (-90 + k * 36) * (Math.PI / 180);
-      const sx = scx + r * Math.cos(a);
-      const sy = scy + r * Math.sin(a);
-      if (k === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = '#7B756B';
-    ctx.lineWidth = 0.25 * pxPerMm;
-    if (filled) {
-      ctx.fillStyle = '#4A463F';
-      ctx.fill();
-    }
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#7B756B';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'bottom';
-  ctx.font = `600 ${(2.8 * pxPerMm).toFixed(1)}px ${fontFamily}`;
-  ctx.fillText(
-    `· ${design.tiles.length} pcs`,
-    x(layout.marginMm + 19.2),
-    y(layout.pageHeightMm - 6.3)
-  );
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png')

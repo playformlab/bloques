@@ -20,7 +20,6 @@ import {
   RotateCw,
   Search,
   Sparkles,
-  Star,
   Tag,
   Trash2,
   Type,
@@ -278,14 +277,14 @@ export function AtelierUi({ s }: { s: StudioController }) {
                 <span className="section-label">Difficulty</span>
                 <span className="section-meta">
                   {s.difficultyFilter === 'all'
-                    ? `${s.filteredSubjects.length} shown · Current ★${s.design.complexity}`
+                    ? `${s.filteredSubjects.length} shown · ${s.design.tiles.length} pcs`
                     : `${RATING_LABELS[s.difficultyFilter]} (${s.filteredSubjects.length})`}
                 </span>
               </div>
               <div
                 className="difficulty-filter-group"
                 role="group"
-                aria-label="Filter library by difficulty rating"
+                aria-label="Filter library by difficulty level"
               >
                 {(['all', 1, 2, 3, 4, 5] as ComplexityFilter[]).map((lv) => (
                   <button
@@ -297,14 +296,14 @@ export function AtelierUi({ s }: { s: StudioController }) {
                     aria-pressed={s.difficultyFilter === lv}
                     title={RATING_LABELS[lv]}
                   >
-                    {lv === 'all' ? 'All' : `★${lv}`}
+                    {lv === 'all' ? 'All' : lv}
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Full-Height Pattern Grid */}
+          {/* Full-Height Horizontal Pattern Grid */}
           <div className="atelier-grid-scroll">
             <div className="atelier-library-grid">
               {s.filteredSubjects.map((subject) => {
@@ -317,21 +316,16 @@ export function AtelierUi({ s }: { s: StudioController }) {
                     <button
                       id={`subject-card-${subject.id}`}
                       type="button"
-                      className={`subject-tile ${isSelected ? 'is-active' : ''} ${
+                      className={`subject-tile is-horizontal ${isSelected ? 'is-active' : ''} ${
                         !fits ? 'is-over-box' : ''
                       }`}
                       onClick={() => s.onSelectSubject(subject)}
-                      title={`${labelEn} / ${subject.es} — ★${subject.rating}${
+                      title={`${labelEn} / ${subject.es}${
                         !fits ? ' (exceeds box limits)' : ''
                       }`}
                     >
-                      <span className="subject-rating-badge">
-                        <Star size={9} fill="currentColor" strokeWidth={0} />
-                        {subject.rating}
-                      </span>
-                      <MiniThumb subject={subject} palette={s.palette} size={58} />
+                      <MiniThumb subject={subject} palette={s.palette} size={46} />
                       <span className="subject-en">{labelEn}</span>
-                      <span className="subject-es">{subject.es}</span>
                     </button>
                     <button
                       id={`fav-card-${subject.id}`}

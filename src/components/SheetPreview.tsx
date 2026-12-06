@@ -177,12 +177,13 @@ export function SheetPreview({
 
   const strokeMm = Math.max(0.42, Math.min(0.85, layout.unitMm * 0.025));
 
-  const enFontSizeMm = settings.orientation === 'portrait' ? 11.2 : 9.8;
-  const esFontSizeMm = settings.orientation === 'portrait' ? 8.2 : 7.4;
-  const enBaselineMm = layout.headerTopMm + 11.5;
-  const esBaselineMm = layout.headerTopMm + (settings.orientation === 'portrait' ? 23.5 : 21.5);
-  const dividerY = layout.headerTopMm + layout.headerHeightMm - 3;
-  const footerBaseY = layout.pageHeightMm - layout.marginMm - 6;
+  const combinedLen = layout.enLabel.length + layout.esLabel.length + 3;
+  const baseFontMm = settings.orientation === 'portrait' ? 9.6 : 9.4;
+  const enFontSizeMm =
+    combinedLen > 32 ? Math.max(6.8, baseFontMm * (32 / combinedLen)) : baseFontMm;
+  const esFontSizeMm = enFontSizeMm * 0.84;
+  const headerBaselineMm = layout.headerTopMm + 11.5;
+  const footerBaseY = layout.pageHeightMm - layout.marginMm - 5;
 
   // Footer piece strip layout
   const itemSpacingMm = 23;
@@ -378,33 +379,22 @@ export function SheetPreview({
             />
           )}
 
-          {/* Header: English & Spanish words in ultra-clear rounded literacy type */}
+          {/* Header: Clean single-row bilingual label without divider */}
           <text
             x={layout.pageWidthMm / 2}
-            y={enBaselineMm}
+            y={headerBaselineMm}
             textAnchor="middle"
             className="sheet-word-en"
             fontSize={enFontSizeMm}
           >
-            {layout.enLabel}
+            <tspan>{layout.enLabel}</tspan>
+            {layout.esLabel && layout.esLabel !== layout.enLabel && (
+              <tspan className="sheet-word-es" fontSize={esFontSizeMm}>
+                {'  ·  '}
+                {layout.esLabel}
+              </tspan>
+            )}
           </text>
-          <text
-            x={layout.pageWidthMm / 2}
-            y={esBaselineMm}
-            textAnchor="middle"
-            className="sheet-word-es"
-            fontSize={esFontSizeMm}
-          >
-            {layout.esLabel}
-          </text>
-          <line
-            x1={layout.marginMm + 18}
-            y1={dividerY}
-            x2={layout.pageWidthMm - layout.marginMm - 18}
-            y2={dividerY}
-            stroke="#E5E0D6"
-            strokeWidth="0.3"
-          />
 
           {/* Pattern Block Illustration */}
           {settings.visualStyle === 'silhouette' ? (
@@ -538,17 +528,9 @@ export function SheetPreview({
             />
           )}
 
-          {/* Footer: Visual Piece-Count Bar */}
+          {/* Footer: Visual Piece-Count Bar (no divider line) */}
           {settings.showPieceCounts && usedShapes.length > 0 && (
             <g>
-              <line
-                x1={layout.marginMm + 18}
-                y1={footerBaseY - 9}
-                x2={layout.pageWidthMm - layout.marginMm - 18}
-                y2={footerBaseY - 9}
-                stroke="#EAE5DC"
-                strokeWidth="0.25"
-              />
               {usedShapes.map((shape, idx) => {
                 const cxMm = stripStartX + idx * itemSpacingMm + 4.5;
                 const cyMm = footerBaseY - 1;
@@ -580,39 +562,6 @@ export function SheetPreview({
               })}
             </g>
           )}
-
-          {/* Crisp 5-Star Difficulty Rating & Piece Count (Bottom Left) */}
-          <g>
-            {[0, 1, 2, 3, 4].map((idx) => {
-              const cx = layout.marginMm + 1.4 + idx * 3.4;
-              const cy = layout.pageHeightMm - 7.5;
-              const filled = idx < design.complexity;
-              const pts: string[] = [];
-              for (let k = 0; k < 10; k++) {
-                const r = k % 2 === 0 ? 1.35 : 0.56;
-                const a = (-90 + k * 36) * (Math.PI / 180);
-                pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
-              }
-              return (
-                <polygon
-                  key={idx}
-                  points={pts.join(' ')}
-                  fill={filled ? '#4A463F' : 'none'}
-                  stroke="#7B756B"
-                  strokeWidth="0.25"
-                  strokeLinejoin="round"
-                />
-              );
-            })}
-            <text
-              x={layout.marginMm + 19.2}
-              y={layout.pageHeightMm - 6.5}
-              className="sheet-meta-text"
-              fontSize="2.8"
-            >
-              · {design.tiles.length} pcs
-            </text>
-          </g>
 
           {/* Optional 1:1 Calibration Check Bar (Bottom Right) */}
           {settings.showRuler &&

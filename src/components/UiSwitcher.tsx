@@ -13,16 +13,16 @@ const UI_OPTIONS: Array<{
   icon: typeof Feather;
 }> = [
   {
+    id: 'playroom',
+    label: 'Playroom',
+    hint: 'Picture-book explorer — horizontal cards & kid-friendly build mat',
+    icon: BookOpen,
+  },
+  {
     id: 'atelier',
     label: 'Atelier',
     hint: 'Calm paper studio — full-height library & floating sheet dock',
     icon: Feather,
-  },
-  {
-    id: 'playroom',
-    label: 'Playroom',
-    hint: 'Picture-book explorer — large cards & kid-friendly build mat',
-    icon: BookOpen,
   },
   {
     id: 'workshop',

@@ -52,12 +52,12 @@ export function computeSheetLayout(
   const pageHeightMm = settings.orientation === 'portrait' ? base.height : base.width;
 
   const marginMm = 14;
-  const headerTopMm = 14;
-  const headerHeightMm = settings.orientation === 'portrait' ? 36 : 30;
-  const footerHeightMm = settings.showPieceCounts ? 24 : settings.showRuler ? 14 : 8;
+  const headerTopMm = 13;
+  const headerHeightMm = settings.orientation === 'portrait' ? 21 : 18;
+  const footerHeightMm = settings.showPieceCounts ? 20 : settings.showRuler ? 12 : 6;
 
   const artX = marginMm;
-  const artY = headerTopMm + headerHeightMm + 4;
+  const artY = headerTopMm + headerHeightMm + 2;
   const artW = pageWidthMm - marginMm * 2;
   const artH = pageHeightMm - artY - footerHeightMm - marginMm;
 

@@ -181,8 +181,35 @@
 
 .atelier-library-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+}
+
+.subject-tile.is-horizontal {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 28px 7px 8px;
+  text-align: left;
+  min-height: 60px;
+}
+
+.subject-tile.is-horizontal .subject-en {
+  margin-top: 0;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.subject-tile.is-horizontal ~ .subject-fav-btn {
+  top: 50%;
+  left: auto;
+  right: 5px;
+  transform: translateY(-50%);
+}
+
+.subject-tile.is-horizontal ~ .subject-fav-btn:hover {
+  transform: translateY(-50%) scale(1.08);
 }
 
 .atelier-removed-bar {
@@ -524,8 +551,8 @@
 
 .playroom-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
 }
 
 .playroom-card-wrap {
@@ -536,13 +563,15 @@
 .playroom-card {
   width: 100%;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  padding: 10px 10px 12px;
-  border-radius: 18px;
+  gap: 11px;
+  padding: 9px 38px 9px 11px;
+  border-radius: 16px;
   border: 2px solid #ece3d1;
   background: #ffffff;
-  text-align: center;
+  text-align: left;
+  min-height: 80px;
   box-shadow: 0 3px 0 #ebe2cf;
   transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -559,34 +588,11 @@
   box-shadow: 0 4px 0 #d95238;
 }
 
-.playroom-card-top {
-  width: 100%;
-  display: flex;
-  justify-content: flex-end;
-  min-height: 20px;
-}
-
-.playroom-star-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #fff4d6;
-  color: #9e6500;
-  font-family: var(--font-kids);
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
 .playroom-card-art {
-  margin: 2px 0 6px;
-}
-
-.playroom-card-words {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  justify-content: center;
 }
 
 .playroom-word-en {
@@ -594,19 +600,14 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--ink-primary);
-  line-height: 1.15;
-}
-
-.playroom-word-es {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-muted);
+  line-height: 1.2;
 }
 
 .playroom-card-heart {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -614,14 +615,15 @@
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: transparent;
   color: #b7afa1;
-  transition: transform 130ms ease, color 130ms ease;
+  transition: transform 130ms ease, color 130ms ease, background-color 130ms ease;
 }
 
 .playroom-card-heart:hover {
-  transform: scale(1.1);
+  transform: translateY(-50%) scale(1.1);
   color: #e63b2e;
+  background: rgba(230, 59, 46, 0.08);
 }
 
 .playroom-card-heart.is-fav {

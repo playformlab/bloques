@@ -38,15 +38,15 @@ import type {
 const STORAGE_KEYS = {
   palette: 'bloques_palette_v1',
   limits: 'bloques_box_limits_v1',
-  sheet: 'bloques_sheet_settings_v1',
+  sheet: 'bloques_sheet_settings_v2',
   ai: 'bloques_ai_settings_v1',
   favourites: 'bloques_favourites_v1',
   overrides: 'bloques_subject_overrides_v1',
   hidden: 'bloques_hidden_subjects_v1',
-  uiMode: 'bloques_ui_mode_v1',
+  uiMode: 'bloques_ui_mode_v2',
 } as const;
 
-const VALID_UI_MODES: readonly UiMode[] = ['atelier', 'playroom', 'workshop'];
+const VALID_UI_MODES: readonly UiMode[] = ['playroom', 'atelier', 'workshop'];
 
 function getInitialUiMode(): UiMode {
   try {
@@ -62,7 +62,7 @@ function getInitialUiMode(): UiMode {
   } catch {
     // ignore storage/URL errors
   }
-  return 'atelier';
+  return 'playroom';
 }
 
 function loadStorage<T>(key: string, fallback: T): T {
@@ -371,9 +371,6 @@ export default function App() {
     setRedoStack([]);
     setIsModified(false);
     setDesign(buildLibraryDesign(subject));
-    if (subject.preferredOrientation) {
-      setSheetSettings((s) => ({ ...s, orientation: subject.preferredOrientation! }));
-    }
   }, []);
 
   const handleGenerateWithApi = useCallback(
@@ -684,9 +681,6 @@ export default function App() {
 
     if (nextSubject) {
       setDesign(buildLibraryDesign(nextSubject));
-      if (nextSubject.preferredOrientation) {
-        setSheetSettings((s) => ({ ...s, orientation: nextSubject.preferredOrientation! }));
-      }
     }
   }, [design.en, design.id, design.source, filteredSubjects, visibleSubjects]);
 
@@ -702,9 +696,6 @@ export default function App() {
         setRedoStack([]);
         setIsModified(false);
         setDesign(buildLibraryDesign(subj));
-        if (subj.preferredOrientation) {
-          setSheetSettings((s) => ({ ...s, orientation: subj.preferredOrientation! }));
-        }
       }
     },
     [resolvedSubjects]
